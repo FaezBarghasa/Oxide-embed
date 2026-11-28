@@ -3,14 +3,14 @@ use crate::embedder::Embedder;
 use async_trait::async_trait;
 use candle_core::{Device, Tensor};
 use candle_nn::VarBuilder;
-use candle_transformers::models::qwen2::{Config, ModelForCausalLM};
+use candle_transformers::models::qwen3::{Config, Model};
 use oxide_core::error::{OxideError, Result};
 use std::path::Path;
 use std::sync::Mutex;
 use tokenizers::Tokenizer;
 
 pub struct CandleQwenEmbedder {
-    model: Mutex<ModelForCausalLM>,
+    model: Mutex<Model>,
     tokenizer: Tokenizer,
     device: Device,
     dimension: usize,
@@ -49,7 +49,28 @@ impl CandleQwenEmbedder {
             .map_err(|e| OxideError::Ml(format!("Failed to load safetensors: {e}")))?
         };
 
-        let model = ModelForCausalLM::new(&config, vb)
+        // qwen3::Model expects tensors under "model.embed_tokens", "model.layers", etc.
+        // If safetensors doesn't have "model." prefix, rename so "XYZ" -> "model.XYZ"
+        let vb = vb.rename_f(|name: &str| {
+            if name.starts_with("model.") {
+                name.to_string()
+            } else {
+                name.strip_prefix("model.").unwrap_or(name).to_string()
+            }
+        });
+        // We ensure vb prefixes match what qwen3 expects:
+        // qwen3::Model::new uses vb.pp("model.embed_tokens")
+        // If the file keys are "embed_tokens.weight", vb.rename_f receives the requested name e.g. "model.embed_tokens.weight".
+        // It maps it to "embed_tokens.weight" which exists in the safetensors file!
+        let vb = vb.rename_f(|name: &str| {
+            if let Some(stripped) = name.strip_prefix("model.") {
+                stripped.to_string()
+            } else {
+                name.to_string()
+            }
+        });
+
+        let model = Model::new(&config, vb)
             .map_err(|e| OxideError::Ml(format!("Failed to construct Qwen model: {e}")))?;
 
         let dimension = config.hidden_size;

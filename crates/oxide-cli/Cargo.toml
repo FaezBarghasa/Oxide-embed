@@ -35,6 +35,7 @@ futures-util = { workspace = true, optional = true }
 [features]
 default = ["tui"]
 tui = ["dep:ratatui", "dep:crossterm", "dep:futures-util"]
+small = ["oxide-ml/small"]
 cuda = ["oxide-ml/cuda"]
 metal = ["oxide-ml/metal"]
 rocm = ["oxide-ml/rocm"]

@@ -23,6 +23,7 @@ ndarray = "0.17"
 
 [features]
 default = []
+small = []
 cuda = [
     "candle-core/cuda",
     "candle-nn/cuda",

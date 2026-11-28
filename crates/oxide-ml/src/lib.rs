@@ -8,6 +8,7 @@ pub mod modernbert_embedder;
 pub mod onnx_embedder;
 pub mod qwen_embedder;
 pub mod rerank;
+pub mod unified_embedder;
 
 pub use candle_embedder::{CandleBertEmbedder, cluster_embeddings, cosine_similarity};
 pub use embedder::Embedder;
@@ -18,3 +19,4 @@ pub use modernbert_embedder::ModernBertEmbedder;
 pub use onnx_embedder::OnnxGemmaEmbedder;
 pub use qwen_embedder::CandleQwenEmbedder;
 pub use rerank::MmrReranker;
+pub use unified_embedder::UnifiedEmbedder;

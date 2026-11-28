@@ -45,10 +45,10 @@ impl EmbeddingMetadata {
 
     pub fn qwen3_0_6b_default() -> Self {
         let model = "qwen3-embedding-0.6b".to_string();
-        let file = "Qwen3-Embedding-0.6B-Q4_K_M.gguf".to_string();
+        let file = "model.safetensors".to_string();
         let dimension = 1024;
-        let quantization = "q4_k_m".to_string();
-        let pooling = PoolingMethod::LastToken;
+        let quantization = "f32".to_string();
+        let pooling = PoolingMethod::Mean;
         let normalized = true;
 
         let vector_set_id =
