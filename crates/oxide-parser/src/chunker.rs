@@ -23,7 +23,7 @@ impl Chunker {
         content: &str,
         symbols: &[SymbolRecord],
     ) -> Vec<ChunkRecord> {
-        self.chunk_file_cast(file_id, content, symbols, self.chunk_max_tokens, 35)
+        self.chunk_file_cast(file_id, content, symbols, self.chunk_max_tokens, 0)
     }
 
     /// cAST: Structural Chunking via Abstract Syntax Tree (arXiv:2506.15655).
