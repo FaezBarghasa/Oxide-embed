@@ -58,6 +58,19 @@ pub async fn handle_index(
         .map_err(|e| OxideError::Other(e.to_string()))??;
     println!("Found {} indexable files", files.len());
 
+    let model_migrated = manifest.embedding.dimension != embedder.dimension()
+        || manifest.embedding.model != embedder.name();
+    let force = force || model_migrated;
+    if model_migrated {
+        println!(
+            "Embedding model change detected ({} [{}] -> {} [{} dims]). Re-indexing all project vectors...",
+            manifest.embedding.model,
+            manifest.embedding.dimension,
+            embedder.name(),
+            embedder.dimension()
+        );
+    }
+
     // Fetch existing files hash map from DB if not force
     let mut existing_hashes = std::collections::HashMap::new();
     if !force {
@@ -230,6 +243,13 @@ pub async fn handle_index(
     println!("  Import edges created:   {}", total_import_edges);
     println!("  Doc sections linked:    {}", total_doc_sections);
     println!("  Doc references created: {}", total_doc_references);
+
+    if model_migrated {
+        let mut updated_manifest = manifest;
+        updated_manifest.embedding.model = embedder.name().to_string();
+        updated_manifest.embedding.dimension = embedder.dimension();
+        let _ = updated_manifest.save_to_dir(&oxide_dir);
+    }
 
     Ok(())
 }

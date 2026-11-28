@@ -103,6 +103,18 @@ pub async fn handle_update(
     let mut files_unchanged = 0;
     let mut active_files_to_index = Vec::new();
 
+    let model_migrated = manifest.embedding.dimension != embedder.dimension()
+        || manifest.embedding.model != embedder.name();
+    if model_migrated {
+        println!(
+            "Embedding model change detected ({} [{}] -> {} [{} dims]). Migrating all project vectors...",
+            manifest.embedding.model,
+            manifest.embedding.dimension,
+            embedder.name(),
+            embedder.dimension()
+        );
+    }
+
     for (file_record, content) in &disk_files {
         match db_files.get(&file_record.relative_path) {
             None => {
@@ -111,11 +123,11 @@ pub async fn handle_update(
                 active_files_to_index.push((file_record, content));
             }
             Some((file_id, prev_hash)) => {
-                if file_record.content_hash.as_ref() == Some(prev_hash) {
+                if !model_migrated && file_record.content_hash.as_ref() == Some(prev_hash) {
                     // Unchanged! Skip parsing and re-embedding
                     files_unchanged += 1;
                 } else {
-                    // Modified file: clean old artifacts before replacing
+                    // Modified file or model migration: clean old artifacts before replacing
                     files_updated += 1;
                     store
                         .delete_file_artifacts(file_id, &file_record.relative_path)
@@ -288,6 +300,13 @@ pub async fn handle_update(
     println!("    Crates cataloged:    {}", crates_cataloged);
     println!("    Git memories added:  {}", git_memories_distilled);
     println!("    Active rules:        {}", rules_count);
+
+    if model_migrated {
+        let mut updated_manifest = manifest;
+        updated_manifest.embedding.model = embedder.name().to_string();
+        updated_manifest.embedding.dimension = embedder.dimension();
+        let _ = updated_manifest.save_to_dir(&oxide_dir);
+    }
 
     Ok(())
 }

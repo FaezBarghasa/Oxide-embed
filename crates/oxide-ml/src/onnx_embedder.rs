@@ -32,11 +32,17 @@ impl OnnxGemmaEmbedder {
 
         let _pref = device_pref.trim().to_lowercase();
         #[cfg(feature = "cuda")]
-        if _pref == "auto" || _pref.starts_with("cuda") || _pref == "gpu" {
+        if _pref.starts_with("cuda")
+            || (_pref == "auto"
+                && (std::path::Path::new("/home/jrad/.local/lib/libonnxruntime_providers_shared.so").exists()
+                    || std::env::var("LD_LIBRARY_PATH")
+                        .map(|p| p.contains("onnxruntime") || p.contains(".local/lib"))
+                        .unwrap_or(false)))
+        {
             match builder.with_execution_providers([ort::ep::CUDA::default().build()]) {
                 Ok(b) => builder = b,
                 Err(err) => {
-                    tracing::warn!("CUDA execution provider failed: {err}; using CPU fallback");
+                    tracing::debug!("CUDA execution provider failed: {err}; using CPU fallback");
                     builder = Session::builder().map_err(|e| {
                         OxideError::Ml(format!("Failed to create ONNX session builder: {e}"))
                     })?;
