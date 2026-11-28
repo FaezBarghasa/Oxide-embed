@@ -1,0 +1,4 @@
+[env]
+CUDA_HOME = "/usr/local/cuda-12.6"
+CUDARC_CUDA_VERSION = "12060"
+ORT_LIB_LOCATION = "/home/jrad/.cache/ort.pyke.io/dfbin/x86_64-unknown-linux-gnu/b89451babb9d4ec77c3f381e8ef92b640e125021b59f9cc7747e73c9fe8d549b"

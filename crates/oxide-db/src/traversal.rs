@@ -247,8 +247,6 @@ impl GraphTraversalService {
             caller_id: Option<String>,
             caller_name: Option<String>,
             callee_name: Option<String>,
-            #[serde(rename = "in")]
-            in_record: Option<serde_json::Value>,
             #[serde(rename = "out")]
             out_record: Option<serde_json::Value>,
             #[serde(default)]
