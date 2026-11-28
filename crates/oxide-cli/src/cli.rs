@@ -25,6 +25,40 @@ pub enum Commands {
     Doctor,
 
     #[command(
+        about = "Sample Alien Space for coherent, non-obvious architectural upgrades and cross-crate patterns"
+    )]
+    Alien {
+        #[arg(
+            long,
+            default_value = "0.7",
+            help = "Beta tradeoff between coherence (0.0) and unavailability (1.0)"
+        )]
+        beta: f32,
+
+        #[arg(short, long, default_value = "3", help = "Number of candidate architectures to synthesize")]
+        top_k: usize,
+
+        #[arg(
+            long,
+            default_value_t = true,
+            action = clap::ArgAction::Set,
+            help = "Cross-reference workspace crates in ~/RustroverProjects/"
+        )]
+        cross_crate: bool,
+    },
+
+    #[command(
+        about = "Compute token-lean AST semantic diff between indexed state and working copy"
+    )]
+    Diff {
+        #[arg(help = "Target file path")]
+        target: Option<String>,
+
+        #[arg(long, help = "Output raw JSON AST diff report")]
+        json: bool,
+    },
+
+    #[command(
         about = "Initialize (if needed) and index project files, generate AST outlines, extract docs, and build knowledge graph",
         visible_alias = "cognify"
     )]

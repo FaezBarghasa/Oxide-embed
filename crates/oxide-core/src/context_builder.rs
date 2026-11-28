@@ -61,17 +61,6 @@ impl ContextSynthesizer {
         let effective_budget = token_budget.saturating_sub(handoff_tokens + 50);
         let packed = TokenBudgetPacker::pack(candidates, effective_budget);
 
-        let mut md = String::new();
-        md.push_str(&format!(
-            "# 🧠 Oxide-Embed Cognitive Context (Budget: {} tokens)\n\n",
-            token_budget
-        ));
-        md.push_str(&format!("**Task**: `{}`\n\n", task_query));
-
-        if !handoff_summary.is_empty() {
-            md.push_str(&handoff_summary);
-        }
-
         let mut applied_rules = Vec::new();
         let mut code_snippets = Vec::new();
 
@@ -83,6 +72,17 @@ impl ContextSynthesizer {
             }
         }
 
+        // Enforce deterministic sorting to preserve LLM Prefix Caching
+        applied_rules.sort();
+        code_snippets.sort_by(|a, b| a.title.cmp(&b.title));
+
+        let mut md = String::new();
+        md.push_str(&format!(
+            "# 🧠 Oxide-Embed Cognitive Context (Budget: {} tokens)\n> APC-Aligned Prefix Layout\n\n",
+            token_budget
+        ));
+
+        // 1. Static Rules & Constraints First (Deterministic Prefix)
         if !applied_rules.is_empty() {
             md.push_str("## 📜 Active Architectural Constraints (Cerebrum)\n");
             for r in &applied_rules {
@@ -91,6 +91,12 @@ impl ContextSynthesizer {
             md.push('\n');
         }
 
+        // 2. Semi-Stable Active Handoff Continuity
+        if !handoff_summary.is_empty() {
+            md.push_str(&handoff_summary);
+        }
+
+        // 3. Deterministic Code Graph Context
         if !code_snippets.is_empty() {
             md.push_str("## 🧩 Relevant Symbols & Code Subgraphs\n");
             for snip in &code_snippets {
@@ -100,6 +106,10 @@ impl ContextSynthesizer {
                 ));
             }
         }
+
+        // 4. Volatile Task Query at the Tail (Protects KV-cache prefix)
+        md.push_str("## ⚡ Execution Focus\n");
+        md.push_str(&format!("**Task**: `{}`\n", task_query));
 
         let total_used = TokenEstimator::estimate_tokens(&md);
 

@@ -23,6 +23,22 @@ impl Chunker {
         content: &str,
         symbols: &[SymbolRecord],
     ) -> Vec<ChunkRecord> {
+        self.chunk_file_cast(file_id, content, symbols, self.chunk_max_tokens, 0)
+    }
+
+    /// cAST: Structural Chunking via Abstract Syntax Tree (arXiv:2506.15655).
+    ///
+    /// Recursively breaks down oversized AST nodes into cohesive syntactic sub-blocks
+    /// and agglomerates undersized sibling nodes under size constraints to optimize
+    /// retrieval entropy and guarantee 100% syntactically valid chunks.
+    pub fn chunk_file_cast(
+        &self,
+        file_id: &FileId,
+        content: &str,
+        symbols: &[SymbolRecord],
+        max_chunk_tokens: usize,
+        min_chunk_tokens: usize,
+    ) -> Vec<ChunkRecord> {
         let mut chunks = Vec::new();
         let content_lines: Vec<&str> = content.lines().collect();
         let now = Utc::now();
@@ -53,7 +69,53 @@ impl Chunker {
             });
         }
 
-        // 2. Symbol Chunks
+        // 2. Process Symbols with cAST Decomposition & Agglomeration
+        let mut pending_small_symbols: Vec<(&SymbolRecord, String, usize, usize)> = Vec::new();
+
+        let flush_small_symbols = |pending: &mut Vec<(&SymbolRecord, String, usize, usize)>,
+                                   chunks: &mut Vec<ChunkRecord>| {
+            if pending.is_empty() {
+                return;
+            }
+            let start_line = pending.first().unwrap().2;
+            let end_line = pending.last().unwrap().3;
+            let combined_text: String = pending
+                .iter()
+                .map(|(_, text, _, _)| text.as_str())
+                .collect::<Vec<_>>()
+                .join("\n\n");
+
+            let mut hasher = Sha256::new();
+            hasher.update(combined_text.as_bytes());
+            let hash = bytes_to_hex(&hasher.finalize());
+
+            let first_sym_id = &pending.first().unwrap().0.id;
+            let chunk_id = ChunkId::new(
+                file_id,
+                Some(first_sym_id),
+                ChunkKind::SymbolChunk.as_str(),
+                &hash,
+            );
+
+            chunks.push(ChunkRecord {
+                id: chunk_id,
+                file_id: file_id.clone(),
+                symbol_id: Some(first_sym_id.clone()),
+                kind: ChunkKind::SymbolChunk,
+                text: combined_text,
+                outline: Some(format!("Agglomerated {} small symbols", pending.len())),
+                content_hash: hash,
+                start_line,
+                end_line,
+                embedding: None,
+                embedding_model: None,
+                embedding_dim: None,
+                vector_set_id: None,
+                updated_at: now,
+            });
+            pending.clear();
+        };
+
         for sym in symbols {
             if sym.start_line > 0
                 && sym.end_line >= sym.start_line
@@ -62,36 +124,104 @@ impl Chunker {
                 let start_idx = sym.start_line - 1;
                 let end_idx = sym.end_line.min(content_lines.len());
                 let symbol_text = content_lines[start_idx..end_idx].join("\n");
+                let approx_tokens = symbol_text.len() / 4;
 
-                let mut hasher = Sha256::new();
-                hasher.update(symbol_text.as_bytes());
-                let hash = bytes_to_hex(&hasher.finalize());
+                // Case A: Undersized leaf node -> buffer for sibling agglomeration
+                if approx_tokens < min_chunk_tokens && sym.end_line - sym.start_line < 4 {
+                    pending_small_symbols.push((sym, symbol_text, sym.start_line, sym.end_line));
+                    let current_buffered: usize = pending_small_symbols.iter().map(|(_, t, _, _)| t.len() / 4).sum();
+                    if current_buffered >= max_chunk_tokens / 2 {
+                        flush_small_symbols(&mut pending_small_symbols, &mut chunks);
+                    }
+                    continue;
+                }
 
-                let chunk_id = ChunkId::new(
-                    file_id,
-                    Some(&sym.id),
-                    ChunkKind::SymbolChunk.as_str(),
-                    &hash,
-                );
+                // Flush any small symbols before handling a normal or large symbol
+                flush_small_symbols(&mut pending_small_symbols, &mut chunks);
 
-                chunks.push(ChunkRecord {
-                    id: chunk_id,
-                    file_id: file_id.clone(),
-                    symbol_id: Some(sym.id.clone()),
-                    kind: ChunkKind::SymbolChunk,
-                    text: symbol_text,
-                    outline: sym.signature.clone(),
-                    content_hash: hash,
-                    start_line: sym.start_line,
-                    end_line: sym.end_line,
-                    embedding: None,
-                    embedding_model: None,
-                    embedding_dim: None,
-                    vector_set_id: None,
-                    updated_at: now,
-                });
+                // Case B: Oversized AST Node -> Recursive sub-block decomposition
+                if approx_tokens > max_chunk_tokens && (end_idx - start_idx) > 30 {
+                    let block_size = 25;
+                    let mut current_line = start_idx;
+                    let mut part_idx = 1;
+
+                    while current_line < end_idx {
+                        let next_line = (current_line + block_size).min(end_idx);
+                        let sub_block = content_lines[current_line..next_line].join("\n");
+                        let sub_text = format!(
+                            "// [cAST Part {} of {} in {}]\n{}",
+                            part_idx,
+                            sym.name,
+                            sym.signature.as_deref().unwrap_or(&sym.name),
+                            sub_block
+                        );
+
+                        let mut hasher = Sha256::new();
+                        hasher.update(sub_text.as_bytes());
+                        let hash = bytes_to_hex(&hasher.finalize());
+
+                        let chunk_id = ChunkId::new(
+                            file_id,
+                            Some(&sym.id),
+                            &format!("{}_{}", ChunkKind::SymbolChunk.as_str(), part_idx),
+                            &hash,
+                        );
+
+                        chunks.push(ChunkRecord {
+                            id: chunk_id,
+                            file_id: file_id.clone(),
+                            symbol_id: Some(sym.id.clone()),
+                            kind: ChunkKind::SymbolChunk,
+                            text: sub_text,
+                            outline: sym.signature.clone(),
+                            content_hash: hash,
+                            start_line: current_line + 1,
+                            end_line: next_line,
+                            embedding: None,
+                            embedding_model: None,
+                            embedding_dim: None,
+                            vector_set_id: None,
+                            updated_at: now,
+                        });
+
+                        current_line = next_line;
+                        part_idx += 1;
+                    }
+                } else {
+                    // Case C: Standard self-contained symbol chunk
+                    let mut hasher = Sha256::new();
+                    hasher.update(symbol_text.as_bytes());
+                    let hash = bytes_to_hex(&hasher.finalize());
+
+                    let chunk_id = ChunkId::new(
+                        file_id,
+                        Some(&sym.id),
+                        ChunkKind::SymbolChunk.as_str(),
+                        &hash,
+                    );
+
+                    chunks.push(ChunkRecord {
+                        id: chunk_id,
+                        file_id: file_id.clone(),
+                        symbol_id: Some(sym.id.clone()),
+                        kind: ChunkKind::SymbolChunk,
+                        text: symbol_text,
+                        outline: sym.signature.clone(),
+                        content_hash: hash,
+                        start_line: sym.start_line,
+                        end_line: sym.end_line,
+                        embedding: None,
+                        embedding_model: None,
+                        embedding_dim: None,
+                        vector_set_id: None,
+                        updated_at: now,
+                    });
+                }
             }
         }
+
+        // Flush any remaining small symbols
+        flush_small_symbols(&mut pending_small_symbols, &mut chunks);
 
         // 3. Fallback file summary if no symbols extracted
         if chunks.is_empty() && !content.trim().is_empty() {

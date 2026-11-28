@@ -1,4 +1,6 @@
+pub mod alien;
 pub mod answer;
+pub mod apc_frame;
 pub mod budget;
 pub mod chunk;
 pub mod cognify;
@@ -22,7 +24,9 @@ pub mod reflect;
 pub mod retrieval;
 pub mod symbol;
 
+pub use alien::{AlienEngine, AlienHypothesis, ArchitectureAtom, AtomCategory};
 pub use answer::{AnswerCitation, AnswerSynthesizer, GroundedAnswer};
+pub use apc_frame::{ApcContextFrame, ApcFrameBuilder};
 pub use budget::{
     BudgetCandidate, BudgetItem, BudgetPackResult, TokenBudgetPacker, TokenEstimator,
 };

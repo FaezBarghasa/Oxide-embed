@@ -1,9 +1,11 @@
+pub mod alien;
 pub mod answer;
 pub mod callees;
 pub mod callers;
 pub mod conflicts;
 pub mod consolidate;
 pub mod context;
+pub mod diff;
 pub mod distill;
 pub mod doctor;
 pub mod explain;
@@ -27,12 +29,14 @@ pub mod sync_notes;
 pub mod tokenmap;
 pub mod update;
 
+pub use alien::handle_alien;
 pub use answer::handle_answer;
 pub use callees::handle_callees;
 pub use callers::handle_callers;
 pub use conflicts::handle_conflicts;
 pub use consolidate::handle_consolidate;
 pub use context::handle_context;
+pub use diff::handle_diff;
 pub use distill::handle_distill;
 pub use doctor::handle_doctor;
 pub use explain::handle_explain;

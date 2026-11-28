@@ -32,6 +32,10 @@ async fn main() -> ExitCode {
 
     let result = match args.command {
         Commands::Doctor => handle_doctor(project_root).await,
+        Commands::Alien { beta, top_k, cross_crate } => {
+            handle_alien(project_root, beta, top_k, cross_crate).await
+        }
+        Commands::Diff { target, json } => handle_diff(project_root, target, json).await,
         Commands::Index {
             name,
             force,
