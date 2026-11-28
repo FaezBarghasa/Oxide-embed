@@ -164,7 +164,8 @@ fn traverse_node(
         let doc = extract_c_doc_comment(content, start_point.row);
 
         let node_text = node.utf8_text(content.as_bytes()).unwrap_or("");
-        let fingerprint = super::compute_symbol_fingerprint(kind.as_str(), &qualified_name, node_text);
+        let fingerprint =
+            super::compute_symbol_fingerprint(kind.as_str(), &qualified_name, node_text);
         let symbol_id = SymbolId::new(file_id, &qualified_name);
 
         let is_macro = matches!(

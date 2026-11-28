@@ -257,45 +257,63 @@ impl GraphTraversalService {
 
         let raw_edges: Vec<serde_json::Value> = res.take(0).unwrap_or_default();
         let mut edges = Vec::new();
+        let mut id_to_name = std::collections::HashMap::new();
+
         for v in raw_edges {
             if let Ok(row) = serde_json::from_value::<EdgeRow>(v) {
-                // Prefer qualified caller_id / in record ID to avoid mega-node name collisions
-                let source = row
-                    .caller_id
+                let caller_key = row
+                    .caller_name
+                    .clone()
                     .filter(|s| !s.is_empty())
                     .or_else(|| {
-                        row.in_record.and_then(|val| match val {
+                        row.caller_id
+                            .as_ref()
+                            .map(|id| id.split("::").last().unwrap_or(id).to_string())
+                    })
+                    .unwrap_or_default();
+
+                let callee_key = row
+                    .callee_name
+                    .clone()
+                    .filter(|s| !s.is_empty())
+                    .or_else(|| {
+                        row.out_record.as_ref().and_then(|val| match val {
                             serde_json::Value::String(s) => {
-                                Some(s.strip_prefix("symbol:").unwrap_or(&s).to_string())
+                                let stripped = s.strip_prefix("symbol:").unwrap_or(s);
+                                Some(stripped.split("::").last().unwrap_or(stripped).to_string())
                             }
                             _ => None,
                         })
                     })
-                    .or(row.caller_name)
                     .unwrap_or_default();
 
-                let target = row
-                    .out_record
-                    .and_then(|val| match val {
-                        serde_json::Value::String(s) => {
-                            Some(s.strip_prefix("symbol:").unwrap_or(&s).to_string())
-                        }
-                        _ => None,
-                    })
-                    .or(row.callee_name)
-                    .unwrap_or_default();
+                if let Some(ref cid) = row.caller_id {
+                    id_to_name.insert(cid.clone(), caller_key.clone());
+                }
 
-                if !source.is_empty() && !target.is_empty() {
+                if !caller_key.is_empty() && !callee_key.is_empty() {
                     edges.push(crate::ppr::GraphEdge {
-                        source,
-                        target,
+                        source: caller_key,
+                        target: callee_key,
                         weight: row.weight.unwrap_or(1.0),
                     });
                 }
             }
         }
 
+        // Map seed symbols: if seed matches caller_id or symbol_id, resolve to friendly name
+        let resolved_seeds: Vec<String> = seed_symbols
+            .iter()
+            .map(|s| {
+                if let Some(friendly) = id_to_name.get(s) {
+                    friendly.clone()
+                } else {
+                    s.clone()
+                }
+            })
+            .collect();
+
         let engine = crate::ppr::PprGraphEngine::from_edges(&edges);
-        Ok(engine.diffuse(seed_symbols, 0.85, 20, top_k))
+        Ok(engine.diffuse(&resolved_seeds, 0.85, 20, top_k))
     }
 }

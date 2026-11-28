@@ -72,7 +72,8 @@ fn traverse_node(
             .map(|text| text.lines().next().unwrap_or("").trim().to_string());
 
         let node_text = node.utf8_text(content.as_bytes()).unwrap_or("");
-        let fingerprint = super::compute_symbol_fingerprint(kind.as_str(), &qualified_name, node_text);
+        let fingerprint =
+            super::compute_symbol_fingerprint(kind.as_str(), &qualified_name, node_text);
         let symbol_id = SymbolId::new(file_id, &qualified_name);
 
         let is_macro = matches!(

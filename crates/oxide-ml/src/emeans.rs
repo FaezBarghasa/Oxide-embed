@@ -159,14 +159,17 @@ impl EMeansClusterer {
                         }
                     }
 
-                    // 2. Exponential Moving Average update
+                    // 2. Exponential Moving Average update:
+                    // S_k = (1 - gamma) * S_k + gamma * x
+                    // w_k = (1 - gamma) * w_k + gamma
+                    // mu_k = S_k / w_k (Direct closed-form EMA centroid)
                     cluster_counts[nearest_c] = (1.0 - gamma) * cluster_counts[nearest_c] + gamma;
+                    let w = cluster_counts[nearest_c].max(1e-6);
 
-                    let effective_lr = gamma / cluster_counts[nearest_c].max(1e-4);
                     for d in 0..dim {
-                        cluster_sums[nearest_c][d] =
-                            (1.0 - gamma) * cluster_sums[nearest_c][d] + gamma * x[d];
-                        centroids[nearest_c][d] += effective_lr * (x[d] - centroids[nearest_c][d]);
+                        let new_sum = (1.0 - gamma) * cluster_sums[nearest_c][d] + gamma * x[d];
+                        cluster_sums[nearest_c][d] = new_sum;
+                        centroids[nearest_c][d] = new_sum / w;
                     }
                 }
 

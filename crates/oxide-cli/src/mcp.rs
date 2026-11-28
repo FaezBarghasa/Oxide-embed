@@ -1416,7 +1416,72 @@ impl McpServer {
                     .file_name()
                     .and_then(|n| n.to_str())
                     .unwrap_or("project");
-                let hypotheses = engine.sample_hypotheses(proj_name, beta, top_k);
+
+                // Inspect project context profile
+                let cargo_path = self.workspace_dir.join("Cargo.toml");
+                let mut detected_deps = Vec::new();
+                let mut is_no_std = false;
+                let mut uses_async = false;
+
+                if cargo_path.exists()
+                    && let Ok(cargo_content) = std::fs::read_to_string(&cargo_path)
+                {
+                    if cargo_content.contains("no_std") {
+                        is_no_std = true;
+                    }
+                    if cargo_content.contains("tokio")
+                        || cargo_content.contains("embassy")
+                        || cargo_content.contains("async-std")
+                    {
+                        uses_async = true;
+                    }
+                    for line in cargo_content.lines() {
+                        let trimmed = line.trim();
+                        if trimmed.contains('=')
+                            && !trimmed.starts_with('#')
+                            && !trimmed.starts_with('[')
+                            && let Some(dep_name) = trimmed.split('=').next()
+                        {
+                            let dep = dep_name.trim().trim_matches('"');
+                            if !dep.is_empty() && dep.len() < 30 {
+                                detected_deps.push(dep.to_string());
+                            }
+                        }
+                    }
+                }
+
+                let lib_rs = self.workspace_dir.join("src/lib.rs");
+                let main_rs = self.workspace_dir.join("src/main.rs");
+                if let Ok(src) =
+                    std::fs::read_to_string(&lib_rs).or_else(|_| std::fs::read_to_string(&main_rs))
+                    && src.contains("#![no_std]")
+                {
+                    is_no_std = true;
+                }
+
+                let mut candidate_crate_catalog = Vec::new();
+                if let Some(st) = store
+                    && let Ok(catalog) = st.list_crate_catalog().await
+                {
+                    for c in catalog {
+                        candidate_crate_catalog.push(format!(
+                            "`{}`: {}",
+                            c.crate_name,
+                            c.description.unwrap_or_default()
+                        ));
+                    }
+                }
+
+                let profile = oxide_core::alien::ProjectContextProfile {
+                    project_name: proj_name.to_string(),
+                    is_no_std,
+                    uses_async,
+                    detected_dependencies: detected_deps,
+                    candidate_crate_catalog,
+                    anti_patterns: Vec::new(),
+                };
+
+                let hypotheses = engine.sample_hypotheses_with_profile(&profile, beta, top_k);
                 let mut out = String::new();
                 out.push_str(&format!(
                     "# 🛸 Alien Architecture Discovery (beta={:.2})\n\n",
