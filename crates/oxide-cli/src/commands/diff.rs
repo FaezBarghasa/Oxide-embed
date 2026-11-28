@@ -23,7 +23,7 @@ pub async fn handle_diff(
     }
 
     let content = std::fs::read_to_string(&full_path)?;
-    let lang = Language::from_path(&full_path).unwrap_or(Language::Rust);
+    let lang = Language::from_path(&full_path);
     let fid = FileId::from_relative_path(&target_path);
 
     let new_symbols = if let Some(ext) = get_extractor(lang) {

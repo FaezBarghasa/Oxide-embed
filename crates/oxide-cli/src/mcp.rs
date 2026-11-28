@@ -1432,7 +1432,7 @@ impl McpServer {
                     return Ok(format!("File not found: {}", file_path));
                 }
                 let content = std::fs::read_to_string(&full)?;
-                let lang = Language::from_path(&full).unwrap_or(Language::Rust);
+                let lang = Language::from_path(&full);
                 let fid = oxide_core::FileId::from_relative_path(file_path);
                 let new_symbols = if let Some(ext) = oxide_parser::languages::get_extractor(lang) {
                     ext.extract_symbols(&fid, &content)
