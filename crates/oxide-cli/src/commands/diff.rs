@@ -6,11 +6,7 @@ use oxide_parser::ast_diff::AstDiffEngine;
 use oxide_parser::languages::get_extractor;
 use std::path::Path;
 
-pub async fn handle_diff(
-    project_dir: &Path,
-    target: Option<String>,
-    as_json: bool,
-) -> Result<()> {
+pub async fn handle_diff(project_dir: &Path, target: Option<String>, as_json: bool) -> Result<()> {
     let db_path = oxide_core::resolve_db_path(project_dir)?;
     let store = SurrealProjectStore::open(&db_path).await?;
 
@@ -32,7 +28,10 @@ pub async fn handle_diff(
         Vec::new()
     };
 
-    let old_symbols = store.get_file_symbols(&target_path).await.unwrap_or_default();
+    let old_symbols = store
+        .get_file_symbols(&target_path)
+        .await
+        .unwrap_or_default();
 
     let report = AstDiffEngine::diff_symbols(&target_path, &old_symbols, &new_symbols);
 

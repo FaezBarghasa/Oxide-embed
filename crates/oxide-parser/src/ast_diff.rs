@@ -5,8 +5,13 @@ use serde::{Deserialize, Serialize};
 pub enum SymbolChangeKind {
     Added,
     Deleted,
-    ModifiedSignature { old_signature: String, new_signature: String },
-    ModifiedBody { lines_changed: usize },
+    ModifiedSignature {
+        old_signature: String,
+        new_signature: String,
+    },
+    ModifiedBody {
+        lines_changed: usize,
+    },
     Unchanged,
 }
 
@@ -116,7 +121,10 @@ impl AstDiffEngine {
                 let (change_type, detail) = match &d.change {
                     SymbolChangeKind::Added => ("➕ Added", "New symbol introduced".to_string()),
                     SymbolChangeKind::Deleted => ("❌ Deleted", "Symbol removed".to_string()),
-                    SymbolChangeKind::ModifiedSignature { old_signature, new_signature } => (
+                    SymbolChangeKind::ModifiedSignature {
+                        old_signature,
+                        new_signature,
+                    } => (
                         "⚠️ Sig Changed",
                         format!("`{}` ➔ `{}`", old_signature, new_signature),
                     ),
@@ -186,7 +194,10 @@ mod tests {
 
         let report = AstDiffEngine::diff_symbols("src/math.rs", &[sym_old], &[sym_new_sig]);
         assert_eq!(report.total_changes, 1);
-        assert!(matches!(report.diffs[0].change, SymbolChangeKind::ModifiedSignature { .. }));
+        assert!(matches!(
+            report.diffs[0].change,
+            SymbolChangeKind::ModifiedSignature { .. }
+        ));
         assert!(report.summary_markdown.contains("Sig Changed"));
     }
 }

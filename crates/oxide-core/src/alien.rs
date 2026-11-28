@@ -36,7 +36,7 @@ pub struct AlienHypothesis {
 }
 
 /// The Alien Space Architecture Discovery Engine.
-/// 
+///
 /// Samples candidate architectural combinations along the dual manifold:
 /// Score(beta) = (1 - beta) * z(coherence) + beta * z(-availability)
 ///
@@ -135,7 +135,9 @@ impl AlienEngine {
 
         let mut score = 1.0f32;
         // Mutually reinforcing combinations get high coherence
-        let has_no_heap = atoms.iter().any(|a| a.id == "static_arena_bump" || a.id == "lock_free_spsc");
+        let has_no_heap = atoms
+            .iter()
+            .any(|a| a.id == "static_arena_bump" || a.id == "lock_free_spsc");
         let has_zero_copy = atoms.iter().any(|a| a.id == "zero_copy_postcard");
         let has_typestate = atoms.iter().any(|a| a.id == "typestate_peripheral");
 
@@ -200,9 +202,12 @@ impl AlienEngine {
 
                     let rationale = format!(
                         "Synthesizes {} from [{}] with {} from [{}] and {} from [{}].",
-                        tuple[0].name, tuple[0].provenance,
-                        tuple[1].name, tuple[1].provenance,
-                        tuple[2].name, tuple[2].provenance
+                        tuple[0].name,
+                        tuple[0].provenance,
+                        tuple[1].name,
+                        tuple[1].provenance,
+                        tuple[2].name,
+                        tuple[2].provenance
                     );
 
                     let adr_markdown = format!(
@@ -211,14 +216,20 @@ impl AlienEngine {
                         ## Proposed Architecture\n- **{}**: {}\n- **{}**: {}\n- **{}**: {}\n\n\
                         ## Invariant & Soundness Guarantees\n1. {}\n2. {}\n3. {}\n\n\
                         ## Metrics\n- Coherence Score: {:.3}\n- Unavailability (Cognitive Distance): {:.3}\n- Alien Fusion Score: {:.3}\n",
-                        target_domain, b,
-                        tuple[0].name, tuple[0].description,
-                        tuple[1].name, tuple[1].description,
-                        tuple[2].name, tuple[2].description,
+                        target_domain,
+                        b,
+                        tuple[0].name,
+                        tuple[0].description,
+                        tuple[1].name,
+                        tuple[1].description,
+                        tuple[2].name,
+                        tuple[2].description,
                         tuple[0].invariant_rule,
                         tuple[1].invariant_rule,
                         tuple[2].invariant_rule,
-                        coh, unavail, fusion
+                        coh,
+                        unavail,
+                        fusion
                     );
 
                     candidates.push(AlienHypothesis {
@@ -234,7 +245,11 @@ impl AlienEngine {
             }
         }
 
-        candidates.sort_by(|a, b| b.fusion_score.partial_cmp(&a.fusion_score).unwrap_or(std::cmp::Ordering::Equal));
+        candidates.sort_by(|a, b| {
+            b.fusion_score
+                .partial_cmp(&a.fusion_score)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
         candidates.truncate(top_k);
         candidates
     }

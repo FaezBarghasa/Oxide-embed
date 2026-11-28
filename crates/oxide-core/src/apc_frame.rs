@@ -5,7 +5,7 @@ use crate::model::{CrateCatalogEntry, MentalModel};
 use serde::{Deserialize, Serialize};
 
 /// Deterministic, Automatic-Prefix-Caching (APC) prompt frame.
-/// 
+///
 /// Strictly partitions prompt content so that immutable & semi-stable context
 /// precedes volatile content, guaranteeing >90% KV-cache hit rate across LLM engines.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -51,7 +51,9 @@ impl ApcFrameBuilder {
 
         let mut prefix_md = String::new();
         prefix_md.push_str("# 🧠 Oxide-Embed Cognitive Context (v0.7.0)\n");
-        prefix_md.push_str("> Automatic Prefix Caching (APC) Frame — Deterministic Prefix Structure\n\n");
+        prefix_md.push_str(
+            "> Automatic Prefix Caching (APC) Frame — Deterministic Prefix Structure\n\n",
+        );
 
         // 1. Static Rules
         if !rules.is_empty() {
@@ -184,8 +186,16 @@ mod tests {
         );
 
         // The prefix section before "## ⚡ Current Task Query" must be 100% identical!
-        let prefix_a = frame_a.formatted_markdown.split("## ⚡ Current Task Query").next().unwrap();
-        let prefix_b = frame_b.formatted_markdown.split("## ⚡ Current Task Query").next().unwrap();
+        let prefix_a = frame_a
+            .formatted_markdown
+            .split("## ⚡ Current Task Query")
+            .next()
+            .unwrap();
+        let prefix_b = frame_b
+            .formatted_markdown
+            .split("## ⚡ Current Task Query")
+            .next()
+            .unwrap();
 
         assert_eq!(prefix_a, prefix_b);
         assert!(prefix_a.contains("Zero Alloc"));
@@ -213,9 +223,25 @@ mod tests {
         };
 
         // Pass in reverse order: [rule_b, rule_a]
-        let frame1 = ApcFrameBuilder::build("task", None, vec![rule_b.clone(), rule_a.clone()], vec![], vec![], vec![], 1000);
+        let frame1 = ApcFrameBuilder::build(
+            "task",
+            None,
+            vec![rule_b.clone(), rule_a.clone()],
+            vec![],
+            vec![],
+            vec![],
+            1000,
+        );
         // Pass in forward order: [rule_a, rule_b]
-        let frame2 = ApcFrameBuilder::build("task", None, vec![rule_a, rule_b], vec![], vec![], vec![], 1000);
+        let frame2 = ApcFrameBuilder::build(
+            "task",
+            None,
+            vec![rule_a, rule_b],
+            vec![],
+            vec![],
+            vec![],
+            1000,
+        );
 
         assert_eq!(frame1.formatted_markdown, frame2.formatted_markdown);
     }

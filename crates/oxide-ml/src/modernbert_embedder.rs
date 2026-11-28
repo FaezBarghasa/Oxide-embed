@@ -154,8 +154,12 @@ impl Embedder for ModernBertEmbedder {
         let mask_tensor = Tensor::from_vec(flat_mask, (texts.len(), max_len), &self.device)
             .map_err(|e| OxideError::Ml(format!("Mask tensor creation failed: {}", e)))?;
 
-        let token_type_ids = Tensor::zeros((texts.len(), max_len), candle_core::DType::U32, &self.device)
-            .map_err(|e| OxideError::Ml(format!("Token type ids tensor failed: {}", e)))?;
+        let token_type_ids = Tensor::zeros(
+            (texts.len(), max_len),
+            candle_core::DType::U32,
+            &self.device,
+        )
+        .map_err(|e| OxideError::Ml(format!("Token type ids tensor failed: {}", e)))?;
 
         let output = model
             .forward(&token_ids_tensor, &token_type_ids, Some(&mask_tensor))
@@ -216,7 +220,10 @@ mod tests {
         let embedder = ModernBertEmbedder::new_offline();
         assert_eq!(embedder.dimension(), 768);
 
-        let emb = embedder.embed("pub fn init_hardware() -> Result<()>").await.unwrap();
+        let emb = embedder
+            .embed("pub fn init_hardware() -> Result<()>")
+            .await
+            .unwrap();
         assert_eq!(emb.len(), 768);
 
         let norm: f32 = emb.iter().map(|v| v * v).sum::<f32>().sqrt();

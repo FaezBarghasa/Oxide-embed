@@ -9,12 +9,12 @@ mod watcher;
 use clap::Parser;
 use cli::{Cli, Commands};
 use commands::{
-    handle_alien, handle_answer, handle_callees, handle_callers, handle_conflicts, handle_consolidate,
-    handle_context, handle_diff, handle_distill, handle_doctor, handle_explain, handle_export, handle_handoff,
-    handle_impact, handle_import, handle_index, handle_install_hook, handle_memify,
-    handle_model_create, handle_model_get, handle_model_list, handle_outline, handle_read,
-    handle_recall, handle_reflect, handle_remember, handle_report, handle_run, handle_search,
-    handle_sync_notes, handle_tokenmap, handle_update,
+    handle_alien, handle_answer, handle_callees, handle_callers, handle_conflicts,
+    handle_consolidate, handle_context, handle_diff, handle_distill, handle_doctor, handle_explain,
+    handle_export, handle_handoff, handle_impact, handle_import, handle_index, handle_install_hook,
+    handle_memify, handle_model_create, handle_model_get, handle_model_list, handle_outline,
+    handle_read, handle_recall, handle_reflect, handle_remember, handle_report, handle_run,
+    handle_search, handle_sync_notes, handle_tokenmap, handle_update,
 };
 use mcp::McpServer;
 use std::env;
@@ -32,9 +32,11 @@ async fn main() -> ExitCode {
 
     let result = match args.command {
         Commands::Doctor => handle_doctor(project_root).await,
-        Commands::Alien { beta, top_k, cross_crate } => {
-            handle_alien(project_root, beta, top_k, cross_crate).await
-        }
+        Commands::Alien {
+            beta,
+            top_k,
+            cross_crate,
+        } => handle_alien(project_root, beta, top_k, cross_crate).await,
         Commands::Diff { target, json } => handle_diff(project_root, target, json).await,
         Commands::Index {
             name,

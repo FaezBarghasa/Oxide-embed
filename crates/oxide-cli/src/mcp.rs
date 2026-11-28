@@ -1411,12 +1411,24 @@ impl McpServer {
                 let beta = args.get("beta").and_then(|v| v.as_f64()).unwrap_or(0.7) as f32;
                 let top_k = args.get("top_k").and_then(|v| v.as_u64()).unwrap_or(3) as usize;
                 let engine = oxide_core::alien::AlienEngine::new();
-                let proj_name = self.workspace_dir.file_name().and_then(|n| n.to_str()).unwrap_or("project");
+                let proj_name = self
+                    .workspace_dir
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or("project");
                 let hypotheses = engine.sample_hypotheses(proj_name, beta, top_k);
                 let mut out = String::new();
-                out.push_str(&format!("# 🛸 Alien Architecture Discovery (beta={:.2})\n\n", beta));
+                out.push_str(&format!(
+                    "# 🛸 Alien Architecture Discovery (beta={:.2})\n\n",
+                    beta
+                ));
                 for (i, h) in hypotheses.iter().enumerate() {
-                    out.push_str(&format!("## Candidate [{}/{}]: {}\n", i + 1, hypotheses.len(), h.title));
+                    out.push_str(&format!(
+                        "## Candidate [{}/{}]: {}\n",
+                        i + 1,
+                        hypotheses.len(),
+                        h.title
+                    ));
                     out.push_str(&format!("- **Rationale**: {}\n", h.rationale));
                     out.push_str(&format!("- **Fusion Score**: {:.3} (Coherence: {:.3}, Cognitive Distance: {:.3})\n\n", h.fusion_score, h.coherence_score, h.unavailability_score));
                     out.push_str(&format!("{}\n\n---\n\n", h.adr_markdown));
@@ -1425,7 +1437,8 @@ impl McpServer {
             }
 
             "oxide_ast_diff" => {
-                let st = store.ok_or_else(|| OxideError::Database("Store not initialized".into()))?;
+                let st =
+                    store.ok_or_else(|| OxideError::Database("Store not initialized".into()))?;
                 let file_path = args.get("file_path").and_then(|v| v.as_str()).unwrap_or("");
                 let full = self.workspace_dir.join(file_path);
                 if !full.exists() {
@@ -1440,16 +1453,25 @@ impl McpServer {
                     Vec::new()
                 };
                 let old_symbols = st.get_file_symbols(file_path).await.unwrap_or_default();
-                let report = oxide_parser::ast_diff::AstDiffEngine::diff_symbols(file_path, &old_symbols, &new_symbols);
+                let report = oxide_parser::ast_diff::AstDiffEngine::diff_symbols(
+                    file_path,
+                    &old_symbols,
+                    &new_symbols,
+                );
                 Ok(report.summary_markdown)
             }
 
             "oxide_graph_diffusion" => {
-                let st = store.ok_or_else(|| OxideError::Database("Store not initialized".into()))?;
+                let st =
+                    store.ok_or_else(|| OxideError::Database("Store not initialized".into()))?;
                 let seeds: Vec<String> = args
                     .get("seeds")
                     .and_then(|v| v.as_array())
-                    .map(|arr| arr.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect())
+                    .map(|arr| {
+                        arr.iter()
+                            .filter_map(|x| x.as_str().map(|s| s.to_string()))
+                            .collect()
+                    })
                     .unwrap_or_default();
                 let top_k = args.get("top_k").and_then(|v| v.as_u64()).unwrap_or(10) as usize;
                 let ranked = GraphTraversalService::diffuse_graph(st, &seeds, top_k).await?;

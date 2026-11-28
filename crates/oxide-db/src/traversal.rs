@@ -235,7 +235,8 @@ impl GraphTraversalService {
         seed_symbols: &[String],
         top_k: usize,
     ) -> Result<Vec<(String, f32)>> {
-        let sql = "SELECT caller_name, callee_name, weight FROM calls WHERE valid_to IS NONE LIMIT 5000;";
+        let sql =
+            "SELECT caller_name, callee_name, weight FROM calls WHERE valid_to IS NONE LIMIT 5000;";
         let mut res = store
             .db()
             .query(sql)
@@ -253,16 +254,16 @@ impl GraphTraversalService {
         let raw_edges: Vec<serde_json::Value> = res.take(0).unwrap_or_default();
         let mut edges = Vec::new();
         for v in raw_edges {
-            if let Ok(row) = serde_json::from_value::<EdgeRow>(v) {
-                if let (Some(c), Some(t)) = (row.caller_name, row.callee_name) {
-                    if !c.is_empty() && !t.is_empty() {
-                        edges.push(crate::ppr::GraphEdge {
-                            source: c,
-                            target: t,
-                            weight: row.weight.unwrap_or(1.0),
-                        });
-                    }
-                }
+            if let Ok(row) = serde_json::from_value::<EdgeRow>(v)
+                && let (Some(c), Some(t)) = (row.caller_name, row.callee_name)
+                && !c.is_empty()
+                && !t.is_empty()
+            {
+                edges.push(crate::ppr::GraphEdge {
+                    source: c,
+                    target: t,
+                    weight: row.weight.unwrap_or(1.0),
+                });
             }
         }
 

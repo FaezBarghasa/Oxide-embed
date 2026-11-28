@@ -6,8 +6,24 @@ use oxide_core::symbol::{CallEdge, SymbolKind, SymbolRecord};
 use oxide_db::traversal::GraphTraversalService;
 use oxide_db::{ProjectStore, SearchQuery, SurrealProjectStore};
 
-#[tokio::test]
-async fn test_surreal_db_crud_and_traversal() {
+#[test]
+fn test_surreal_db_crud_and_traversal() {
+    std::thread::Builder::new()
+        .stack_size(8 * 1024 * 1024)
+        .spawn(|| {
+            tokio::runtime::Builder::new_multi_thread()
+                .enable_all()
+                .thread_stack_size(8 * 1024 * 1024)
+                .build()
+                .unwrap()
+                .block_on(test_surreal_db_crud_and_traversal_inner());
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+async fn test_surreal_db_crud_and_traversal_inner() {
     let temp_dir = std::env::temp_dir().join("oxide_test_db_crud");
     let _ = std::fs::remove_dir_all(&temp_dir);
 
@@ -156,8 +172,24 @@ async fn test_surreal_db_crud_and_traversal() {
     assert!(compact.contains("[Callers]"));
 }
 
-#[tokio::test]
-async fn test_typed_semantic_memory_crud_and_recall() {
+#[test]
+fn test_typed_semantic_memory_crud_and_recall() {
+    std::thread::Builder::new()
+        .stack_size(8 * 1024 * 1024)
+        .spawn(|| {
+            tokio::runtime::Builder::new_multi_thread()
+                .enable_all()
+                .thread_stack_size(8 * 1024 * 1024)
+                .build()
+                .unwrap()
+                .block_on(test_typed_semantic_memory_crud_and_recall_inner());
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+async fn test_typed_semantic_memory_crud_and_recall_inner() {
     let temp_dir = std::env::temp_dir().join("oxide_test_memory_crud");
     let _ = std::fs::remove_dir_all(&temp_dir);
 

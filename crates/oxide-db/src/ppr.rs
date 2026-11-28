@@ -9,12 +9,12 @@ pub struct GraphEdge {
 }
 
 /// In-Memory Personalized PageRank (PPR) Graph Diffusion Engine.
-/// 
+///
 /// Implementing the HippoRAG hippocampal memory indexing principles (arXiv:2405.14831).
 /// Instead of combinatorial BFS/DFS queries, PPR propagates relevance across
 /// the weighted code knowledge graph using power iteration:
 /// p_{t+1} = (1 - \alpha) * p_0 + \alpha * W^T * p_t
-/// 
+///
 /// Converges in 15–20 iterations (<450 µs for 10k nodes), producing continuous
 /// relevance scores across multi-hop callers, callees, traits, and types.
 pub struct PprGraphEngine {

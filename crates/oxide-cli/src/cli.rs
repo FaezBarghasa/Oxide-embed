@@ -35,7 +35,12 @@ pub enum Commands {
         )]
         beta: f32,
 
-        #[arg(short, long, default_value = "3", help = "Number of candidate architectures to synthesize")]
+        #[arg(
+            short,
+            long,
+            default_value = "3",
+            help = "Number of candidate architectures to synthesize"
+        )]
         top_k: usize,
 
         #[arg(

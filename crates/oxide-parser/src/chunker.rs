@@ -72,49 +72,50 @@ impl Chunker {
         // 2. Process Symbols with cAST Decomposition & Agglomeration
         let mut pending_small_symbols: Vec<(&SymbolRecord, String, usize, usize)> = Vec::new();
 
-        let flush_small_symbols = |pending: &mut Vec<(&SymbolRecord, String, usize, usize)>,
-                                   chunks: &mut Vec<ChunkRecord>| {
-            if pending.is_empty() {
-                return;
-            }
-            let start_line = pending.first().unwrap().2;
-            let end_line = pending.last().unwrap().3;
-            let combined_text: String = pending
-                .iter()
-                .map(|(_, text, _, _)| text.as_str())
-                .collect::<Vec<_>>()
-                .join("\n\n");
+        let flush_small_symbols =
+            |pending: &mut Vec<(&SymbolRecord, String, usize, usize)>,
+             chunks: &mut Vec<ChunkRecord>| {
+                if pending.is_empty() {
+                    return;
+                }
+                let start_line = pending.first().unwrap().2;
+                let end_line = pending.last().unwrap().3;
+                let combined_text: String = pending
+                    .iter()
+                    .map(|(_, text, _, _)| text.as_str())
+                    .collect::<Vec<_>>()
+                    .join("\n\n");
 
-            let mut hasher = Sha256::new();
-            hasher.update(combined_text.as_bytes());
-            let hash = bytes_to_hex(&hasher.finalize());
+                let mut hasher = Sha256::new();
+                hasher.update(combined_text.as_bytes());
+                let hash = bytes_to_hex(&hasher.finalize());
 
-            let first_sym_id = &pending.first().unwrap().0.id;
-            let chunk_id = ChunkId::new(
-                file_id,
-                Some(first_sym_id),
-                ChunkKind::SymbolChunk.as_str(),
-                &hash,
-            );
+                let first_sym_id = &pending.first().unwrap().0.id;
+                let chunk_id = ChunkId::new(
+                    file_id,
+                    Some(first_sym_id),
+                    ChunkKind::SymbolChunk.as_str(),
+                    &hash,
+                );
 
-            chunks.push(ChunkRecord {
-                id: chunk_id,
-                file_id: file_id.clone(),
-                symbol_id: Some(first_sym_id.clone()),
-                kind: ChunkKind::SymbolChunk,
-                text: combined_text,
-                outline: Some(format!("Agglomerated {} small symbols", pending.len())),
-                content_hash: hash,
-                start_line,
-                end_line,
-                embedding: None,
-                embedding_model: None,
-                embedding_dim: None,
-                vector_set_id: None,
-                updated_at: now,
-            });
-            pending.clear();
-        };
+                chunks.push(ChunkRecord {
+                    id: chunk_id,
+                    file_id: file_id.clone(),
+                    symbol_id: Some(first_sym_id.clone()),
+                    kind: ChunkKind::SymbolChunk,
+                    text: combined_text,
+                    outline: Some(format!("Agglomerated {} small symbols", pending.len())),
+                    content_hash: hash,
+                    start_line,
+                    end_line,
+                    embedding: None,
+                    embedding_model: None,
+                    embedding_dim: None,
+                    vector_set_id: None,
+                    updated_at: now,
+                });
+                pending.clear();
+            };
 
         for sym in symbols {
             if sym.start_line > 0
@@ -129,7 +130,10 @@ impl Chunker {
                 // Case A: Undersized leaf node -> buffer for sibling agglomeration
                 if approx_tokens < min_chunk_tokens && sym.end_line - sym.start_line < 4 {
                     pending_small_symbols.push((sym, symbol_text, sym.start_line, sym.end_line));
-                    let current_buffered: usize = pending_small_symbols.iter().map(|(_, t, _, _)| t.len() / 4).sum();
+                    let current_buffered: usize = pending_small_symbols
+                        .iter()
+                        .map(|(_, t, _, _)| t.len() / 4)
+                        .sum();
                     if current_buffered >= max_chunk_tokens / 2 {
                         flush_small_symbols(&mut pending_small_symbols, &mut chunks);
                     }
