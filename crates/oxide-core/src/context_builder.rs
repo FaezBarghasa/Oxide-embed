@@ -25,102 +25,34 @@ impl ContextSynthesizer {
         graph_candidates: Vec<BudgetCandidate>,
         token_budget: usize,
     ) -> SynthesizedContext {
-        let mut candidates = Vec::new();
+        let applied_rules = rules
+            .iter()
+            .map(|r| {
+                format!(
+                    "- **[Rule: {}]** When `{}` => `{}` (confidence: {:.2})",
+                    r.title, r.condition_pattern, r.prescribed_solution, r.confidence
+                )
+            })
+            .collect();
 
-        // Layer 1: Cerebrum Rules (High Priority)
-        for (idx, r) in rules.into_iter().enumerate() {
-            let rule_text = format!(
-                "- **[Rule: {}]** When `{}` => `{}` (confidence: {:.2})",
-                r.title, r.condition_pattern, r.prescribed_solution, r.confidence
-            );
-            let item = BudgetCandidate::new(
-                format!("rule_{}", idx),
-                format!("Cerebrum Rule: {}", r.title),
-                rule_text,
-                90.0,
-            );
-            candidates.push(item);
-        }
-
-        // Layer 2: Graph Context Candidates (Symbols, Call Chains, Linked Docs)
-        for gc in graph_candidates {
-            candidates.push(gc);
-        }
-
-        // Reserve budget for Header & Active Handoff summary (if any)
-        let mut handoff_tokens = 0;
-        let mut handoff_summary = String::new();
-        if let Some(ref h) = handoff {
-            handoff_summary = format!(
-                "## 🎯 Active Project Objective\n- **Active Goal**: {}\n- **Next Action**: {}\n\n",
-                h.active_goal, h.next_action
-            );
-            handoff_tokens = TokenEstimator::estimate_tokens(&handoff_summary);
-        }
-
-        let effective_budget = token_budget.saturating_sub(handoff_tokens + 50);
-        let packed = TokenBudgetPacker::pack(candidates, effective_budget);
-
-        let mut applied_rules = Vec::new();
-        let mut code_snippets = Vec::new();
-
-        for item in &packed.included {
-            if item.id.starts_with("rule_") {
-                applied_rules.push(item.content.clone());
-            } else {
-                code_snippets.push(item.clone());
-            }
-        }
-
-        // Enforce deterministic sorting to preserve LLM Prefix Caching
-        applied_rules.sort();
-        code_snippets.sort_by(|a, b| a.title.cmp(&b.title));
-
-        let mut md = String::new();
-        md.push_str(&format!(
-            "# 🧠 Oxide-Embed Cognitive Context (Budget: {} tokens)\n> APC-Aligned Prefix Layout\n\n",
-            token_budget
-        ));
-
-        // 1. Static Rules & Constraints First (Deterministic Prefix)
-        if !applied_rules.is_empty() {
-            md.push_str("## 📜 Active Architectural Constraints (Cerebrum)\n");
-            for r in &applied_rules {
-                md.push_str(&format!("{}\n", r));
-            }
-            md.push('\n');
-        }
-
-        // 2. Semi-Stable Active Handoff Continuity
-        if !handoff_summary.is_empty() {
-            md.push_str(&handoff_summary);
-        }
-
-        // 3. Deterministic Code Graph Context
-        if !code_snippets.is_empty() {
-            md.push_str("## 🧩 Relevant Symbols & Code Subgraphs\n");
-            for snip in &code_snippets {
-                md.push_str(&format!(
-                    "### {}\n```\n{}\n```\n\n",
-                    snip.title, snip.content
-                ));
-            }
-        }
-
-        // 4. Volatile Task Query at the Tail (Protects KV-cache prefix)
-        md.push_str("## ⚡ Execution Focus\n");
-        md.push_str(&format!("**Task**: `{}`\n", task_query));
-
-        let total_used = TokenEstimator::estimate_tokens(&md);
+        let apc_frame = crate::apc_frame::ApcFrameBuilder::build(
+            task_query,
+            handoff.as_ref(),
+            rules,
+            Vec::new(),
+            Vec::new(),
+            graph_candidates.clone(),
+            token_budget,
+        );
 
         SynthesizedContext {
             task_query: task_query.to_string(),
-            total_budget: token_budget,
-            used_tokens: total_used,
+            total_budget: apc_frame.total_budget,
+            used_tokens: apc_frame.used_tokens,
             active_handoff: handoff,
             cerebrum_rules: applied_rules,
-            packed_snippets: code_snippets,
-            formatted_markdown: md,
+            packed_snippets: graph_candidates,
+            formatted_markdown: apc_frame.formatted_markdown,
         }
     }
 }

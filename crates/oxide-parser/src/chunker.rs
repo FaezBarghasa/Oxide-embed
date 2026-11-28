@@ -23,14 +23,14 @@ impl Chunker {
         content: &str,
         symbols: &[SymbolRecord],
     ) -> Vec<ChunkRecord> {
-        self.chunk_file_cast(file_id, content, symbols, self.chunk_max_tokens, 0)
+        self.chunk_file_cast(file_id, content, symbols, self.chunk_max_tokens, 35)
     }
 
     /// cAST: Structural Chunking via Abstract Syntax Tree (arXiv:2506.15655).
     ///
     /// Recursively breaks down oversized AST nodes into cohesive syntactic sub-blocks
     /// and agglomerates undersized sibling nodes under size constraints to optimize
-    /// retrieval entropy and guarantee 100% syntactically valid chunks.
+    /// retrieval entropy and guarantee syntactically valid chunks.
     pub fn chunk_file_cast(
         &self,
         file_id: &FileId,
@@ -78,8 +78,11 @@ impl Chunker {
                 if pending.is_empty() {
                     return;
                 }
-                let start_line = pending.first().unwrap().2;
-                let end_line = pending.last().unwrap().3;
+                let (first_sym, _, start_line, _) = match pending.first() {
+                    Some(f) => *f,
+                    None => return,
+                };
+                let end_line = pending.last().map(|p| p.3).unwrap_or(start_line);
                 let combined_text: String = pending
                     .iter()
                     .map(|(_, text, _, _)| text.as_str())
@@ -90,7 +93,7 @@ impl Chunker {
                 hasher.update(combined_text.as_bytes());
                 let hash = bytes_to_hex(&hasher.finalize());
 
-                let first_sym_id = &pending.first().unwrap().0.id;
+                let first_sym_id = &first_sym.id;
                 let chunk_id = ChunkId::new(
                     file_id,
                     Some(first_sym_id),
@@ -128,7 +131,7 @@ impl Chunker {
                 let approx_tokens = symbol_text.len() / 4;
 
                 // Case A: Undersized leaf node -> buffer for sibling agglomeration
-                if approx_tokens < min_chunk_tokens && sym.end_line - sym.start_line < 4 {
+                if approx_tokens < min_chunk_tokens && sym.end_line - sym.start_line < 6 {
                     pending_small_symbols.push((sym, symbol_text, sym.start_line, sym.end_line));
                     let current_buffered: usize = pending_small_symbols
                         .iter()
@@ -143,19 +146,23 @@ impl Chunker {
                 // Flush any small symbols before handling a normal or large symbol
                 flush_small_symbols(&mut pending_small_symbols, &mut chunks);
 
-                // Case B: Oversized AST Node -> Recursive sub-block decomposition
+                // Case B: Oversized AST Node -> Syntactic sub-block decomposition
                 if approx_tokens > max_chunk_tokens && (end_idx - start_idx) > 30 {
-                    let block_size = 25;
+                    let target_lines = (max_chunk_tokens * 3 / 4).clamp(20, 60);
                     let mut current_line = start_idx;
                     let mut part_idx = 1;
 
                     while current_line < end_idx {
-                        let next_line = (current_line + block_size).min(end_idx);
+                        let next_line = find_syntactic_boundary(
+                            &content_lines,
+                            current_line,
+                            end_idx,
+                            target_lines,
+                        );
                         let sub_block = content_lines[current_line..next_line].join("\n");
                         let sub_text = format!(
-                            "// [cAST Part {} of {} in {}]\n{}",
+                            "// [cAST Part {} in {}]\n{}",
                             part_idx,
-                            sym.name,
                             sym.signature.as_deref().unwrap_or(&sym.name),
                             sub_block
                         );
@@ -254,4 +261,74 @@ impl Chunker {
 
         chunks
     }
+}
+
+/// Identifies clean syntactic boundaries (blank lines, statement terminators `;` / `}`,
+/// or statement keywords at base indentation) to prevent cutting through the middle of expressions.
+fn find_syntactic_boundary(
+    lines: &[&str],
+    start: usize,
+    end: usize,
+    target_lines: usize,
+) -> usize {
+    if end <= start + target_lines {
+        return end;
+    }
+
+    let min_split = start + (target_lines / 2).max(10);
+    let max_split = (start + target_lines + (target_lines / 2)).min(end);
+
+    let mut best_split = (start + target_lines).min(end);
+    let mut best_score = 0;
+
+    for i in min_split..max_split {
+        if i >= lines.len() {
+            break;
+        }
+        let line = lines[i].trim_end();
+        let trimmed = line.trim_start();
+
+        // 1. Blank line followed by code: optimal boundary
+        if trimmed.is_empty() && i + 1 < end {
+            let next_trimmed = lines[i + 1].trim_start();
+            if !next_trimmed.is_empty() {
+                best_split = i + 1;
+                best_score = 100;
+                break;
+            }
+        }
+
+        // 2. Statement terminator (`;` or `}`)
+        let indent = line.len() - trimmed.len();
+        if trimmed.ends_with(';') || trimmed.ends_with('}') {
+            let score = 50 + (16usize.saturating_sub(indent));
+            if score > best_score {
+                best_score = score;
+                best_split = i + 1;
+            }
+        }
+
+        // 3. Statement starters at base indentation
+        if i + 1 < end {
+            let next_trimmed = lines[i + 1].trim_start();
+            if next_trimmed.starts_with("let ")
+                || next_trimmed.starts_with("match ")
+                || next_trimmed.starts_with("if ")
+                || next_trimmed.starts_with("for ")
+                || next_trimmed.starts_with("while ")
+                || next_trimmed.starts_with("loop ")
+                || next_trimmed.starts_with("pub ")
+                || next_trimmed.starts_with("fn ")
+                || next_trimmed.starts_with("return ")
+            {
+                let score = 60 + (16usize.saturating_sub(indent));
+                if score > best_score {
+                    best_score = score;
+                    best_split = i + 1;
+                }
+            }
+        }
+    }
+
+    best_split
 }

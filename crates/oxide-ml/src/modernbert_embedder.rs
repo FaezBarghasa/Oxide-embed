@@ -20,6 +20,7 @@ pub struct ModernBertEmbedder {
     fallback: MockEmbedder,
     dimension: usize,
     max_seq_len: usize,
+    is_mock: bool,
 }
 
 impl ModernBertEmbedder {
@@ -32,8 +33,8 @@ impl ModernBertEmbedder {
             embedder
         } else {
             let device = select_device(device_pref);
-            tracing::info!(
-                "ModernBERT weights not found in local cache (~/.cache/oxide-embed/models/modernbert-base). Operating in high-entropy mock fallback mode."
+            tracing::warn!(
+                "ModernBERT weights not found in local cache (~/.cache/oxide-embed/models/modernbert-base). Operating in mock fallback mode."
             );
             Self {
                 model: None,
@@ -42,8 +43,25 @@ impl ModernBertEmbedder {
                 fallback: MockEmbedder::new(768),
                 dimension: 768,
                 max_seq_len: 8192,
+                is_mock: true,
             }
         }
+    }
+
+    pub fn new_mock(dimension: usize) -> Self {
+        Self {
+            model: None,
+            tokenizer: None,
+            device: Device::Cpu,
+            fallback: MockEmbedder::new(dimension),
+            dimension,
+            max_seq_len: 8192,
+            is_mock: true,
+        }
+    }
+
+    pub fn is_mock(&self) -> bool {
+        self.is_mock
     }
 
     pub fn load_default_with_device(device_pref: &str) -> Result<Self> {
@@ -56,7 +74,7 @@ impl ModernBertEmbedder {
             Self::load_with_device(weights, config, tokenizer, device_pref)
         } else {
             Err(OxideError::Ml(format!(
-                "ModernBERT model files not found in {}",
+                "ModernBERT model files not found in {}. Download or provide valid model.safetensors, config.json, and tokenizer.json.",
                 base_dir.display()
             )))
         }
@@ -91,6 +109,7 @@ impl ModernBertEmbedder {
             fallback: MockEmbedder::new(768),
             dimension: 768,
             max_seq_len: 8192,
+            is_mock: false,
         })
     }
 }
@@ -111,7 +130,14 @@ impl Embedder for ModernBertEmbedder {
 
         let (model, tokenizer) = match (&self.model, &self.tokenizer) {
             (Some(m), Some(t)) => (m, t),
-            _ => return self.fallback.embed_batch(texts).await,
+            _ => {
+                if self.is_mock {
+                    return self.fallback.embed_batch(texts).await;
+                }
+                return Err(OxideError::Ml(
+                    "ModernBERT weights not loaded and mock fallback is disabled".into(),
+                ));
+            }
         };
 
         let mut token_ids_list = Vec::with_capacity(texts.len());
@@ -219,6 +245,7 @@ mod tests {
     async fn test_modernbert_embedder_fallback() {
         let embedder = ModernBertEmbedder::new_offline();
         assert_eq!(embedder.dimension(), 768);
+        assert!(embedder.is_mock());
 
         let emb = embedder
             .embed("pub fn init_hardware() -> Result<()>")
@@ -228,5 +255,11 @@ mod tests {
 
         let norm: f32 = emb.iter().map(|v| v * v).sum::<f32>().sqrt();
         assert!((norm - 1.0).abs() < 1e-4);
+    }
+
+    #[tokio::test]
+    async fn test_modernbert_explicit_failure_when_weights_missing() {
+        let res = ModernBertEmbedder::load_default_with_device("cpu");
+        assert!(res.is_err());
     }
 }

@@ -110,19 +110,7 @@ impl ApcFrameBuilder {
             ));
         }
 
-        // 5. Code Subgraphs
-        let mut code_md = String::new();
-        if !code_snippets.is_empty() {
-            code_md.push_str("## 🧩 Relevant Symbols & Code Subgraphs\n");
-            for snip in &code_snippets {
-                code_md.push_str(&format!(
-                    "### {}\n```\n{}\n```\n\n",
-                    snip.title, snip.content
-                ));
-            }
-        }
-
-        // 6. Volatile Tail (Task Query strictly at the end)
+        // 5. Volatile Tail (Task Query strictly at the end)
         let mut tail_md = String::new();
         tail_md.push_str("## ⚡ Current Task Query & Execution Focus\n");
         tail_md.push_str(&format!("**Target Task**: `{}`\n", task_query));
@@ -130,6 +118,27 @@ impl ApcFrameBuilder {
         let prefix_tokens = TokenEstimator::estimate_tokens(&prefix_md)
             + TokenEstimator::estimate_tokens(&continuity_md);
         let volatile_tokens = TokenEstimator::estimate_tokens(&tail_md);
+
+        // Calculate available budget for code subgraphs
+        let fixed_tokens = prefix_tokens + volatile_tokens + 30; // overhead cushion
+        let code_budget = token_budget.saturating_sub(fixed_tokens);
+
+        // Pack code snippets within the available token budget
+        let packed_result = crate::budget::TokenBudgetPacker::pack(code_snippets, code_budget);
+        let mut packed_snippets = packed_result.included;
+        packed_snippets.sort_by(|a, b| a.title.cmp(&b.title));
+
+        // 6. Formatted Code Subgraphs
+        let mut code_md = String::new();
+        if !packed_snippets.is_empty() {
+            code_md.push_str("## 🧩 Relevant Symbols & Code Subgraphs\n");
+            for snip in &packed_snippets {
+                code_md.push_str(&format!(
+                    "### {}\n```\n{}\n```\n\n",
+                    snip.title, snip.content
+                ));
+            }
+        }
 
         let mut full_markdown = String::new();
         full_markdown.push_str(&prefix_md);
@@ -244,5 +253,26 @@ mod tests {
         );
 
         assert_eq!(frame1.formatted_markdown, frame2.formatted_markdown);
+    }
+
+    #[test]
+    fn test_apc_frame_budget_enforcement() {
+        let snippet1 = BudgetCandidate::new("s1", "Snippet 1", "x".repeat(400), 50.0);
+        let snippet2 = BudgetCandidate::new("s2", "Snippet 2", "y".repeat(400), 40.0);
+        let snippet3 = BudgetCandidate::new("s3", "Snippet 3", "z".repeat(400), 30.0);
+
+        let budget = 250;
+        let frame = ApcFrameBuilder::build(
+            "Query task",
+            None,
+            vec![],
+            vec![],
+            vec![],
+            vec![snippet1, snippet2, snippet3],
+            budget,
+        );
+
+        assert!(frame.used_tokens <= budget + 50); // within tolerance
+        assert_eq!(frame.total_budget, budget);
     }
 }
