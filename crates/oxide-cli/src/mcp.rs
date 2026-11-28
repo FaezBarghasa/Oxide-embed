@@ -9,7 +9,7 @@ use oxide_core::memory::MemoryKind;
 use oxide_db::traversal::GraphTraversalService;
 use oxide_db::{ProjectStore, SearchQuery, SurrealProjectStore};
 use oxide_ml::Embedder;
-use oxide_ml::candle_embedder::CandleBertEmbedder;
+use oxide_ml::UnifiedEmbedder;
 use oxide_parser::Language;
 use oxide_parser::slicer::SymbolSlicer;
 use serde::{Deserialize, Serialize};
@@ -504,7 +504,7 @@ impl McpServer {
                 }
 
                 if let Some(st) = store {
-                    let embedder = CandleBertEmbedder::new_offline();
+                    let embedder = UnifiedEmbedder::new_offline();
                     let embedding = embedder.embed(task).await.ok();
                     let query = SearchQuery {
                         text: task.to_string(),
@@ -576,7 +576,7 @@ impl McpServer {
                     .unwrap_or(false);
 
                 if let Some(st) = store {
-                    let embedder = CandleBertEmbedder::new_offline();
+                    let embedder = UnifiedEmbedder::new_offline();
                     let embedding = embedder.embed(query_text).await.ok();
                     let query = SearchQuery {
                         text: query_text.to_string(),
@@ -757,7 +757,7 @@ impl McpServer {
                         None => None,
                     };
 
-                    let embedder = CandleBertEmbedder::new_offline();
+                    let embedder = UnifiedEmbedder::new_offline();
                     let query_emb = embedder.embed(query).await.ok();
 
                     let memories = st
@@ -833,7 +833,7 @@ impl McpServer {
                         None => None,
                     };
 
-                    let embedder = CandleBertEmbedder::new_offline();
+                    let embedder = UnifiedEmbedder::new_offline();
                     let query_emb = embedder.embed(question).await.ok();
                     let memories = st
                         .recall_memories(query_emb.as_deref(), kind_opt, &[], None, 5)
@@ -1207,7 +1207,7 @@ impl McpServer {
                     .and_then(|v| v.as_bool())
                     .unwrap_or(false);
 
-                let embedder = CandleBertEmbedder::new_offline();
+                let embedder = UnifiedEmbedder::new_offline();
                 let query_emb = embedder.embed(query).await.ok();
 
                 let engine = oxide_core::ReflectEngine::new(budget);
@@ -1374,7 +1374,7 @@ impl McpServer {
                 model.referenced_symbols = symbols;
                 model.referenced_files = files;
 
-                let embedder = CandleBertEmbedder::new_offline();
+                let embedder = UnifiedEmbedder::new_offline();
                 let text = format!("{}: {} {}", topic, question, answer);
                 if let Ok(emb) = embedder.embed(&text).await {
                     model.embedding = Some(emb);

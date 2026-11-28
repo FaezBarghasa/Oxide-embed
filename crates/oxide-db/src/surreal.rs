@@ -1144,6 +1144,35 @@ impl ProjectStore for SurrealProjectStore {
         Ok(count)
     }
 
+    async fn ensure_vector_dimension(&self, dim: usize) -> Result<()> {
+        let alter_sql = format!(
+            r#"
+            REMOVE INDEX IF EXISTS chunk_vector_idx ON chunk;
+            DEFINE INDEX chunk_vector_idx ON chunk FIELDS embedding HNSW DIMENSION {dim} DIST COSINE;
+
+            REMOVE INDEX IF EXISTS memory_vector_idx ON memory_record;
+            DEFINE INDEX memory_vector_idx ON memory_record FIELDS embedding HNSW DIMENSION {dim} DIST COSINE;
+
+            REMOVE INDEX IF EXISTS skill_vector_idx ON procedural_skill;
+            DEFINE INDEX skill_vector_idx ON procedural_skill FIELDS embedding HNSW DIMENSION {dim} DIST COSINE;
+
+            REMOVE INDEX IF EXISTS model_vector_idx ON mental_model;
+            DEFINE INDEX model_vector_idx ON mental_model FIELDS embedding HNSW DIMENSION {dim} DIST COSINE;
+
+            REMOVE INDEX IF EXISTS crate_vector_idx ON crate_catalog;
+            DEFINE INDEX crate_vector_idx ON crate_catalog FIELDS embedding HNSW DIMENSION {dim} DIST COSINE;
+            "#
+        );
+        let res = self
+            .db
+            .query(alter_sql)
+            .await
+            .map_err(|e| OxideError::Database(e.to_string()))?;
+        res.check()
+            .map_err(|e| OxideError::Database(e.to_string()))?;
+        Ok(())
+    }
+
     async fn export_surql(&self) -> Result<String> {
         let dump_table = |tbl: &'static str| {
             let db = self.db.clone();

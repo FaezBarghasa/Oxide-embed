@@ -6,7 +6,7 @@ use oxide_core::memify::CerebrumRule;
 use oxide_db::traversal::GraphTraversalService;
 use oxide_db::{ProjectStore, SearchQuery, SurrealProjectStore};
 use oxide_ml::Embedder;
-use oxide_ml::candle_embedder::CandleBertEmbedder;
+use oxide_ml::UnifiedEmbedder;
 use std::path::Path;
 
 pub async fn handle_context(
@@ -74,7 +74,7 @@ pub async fn handle_context(
             }
         }
 
-        let embedder = CandleBertEmbedder::new_offline();
+        let embedder = UnifiedEmbedder::new_offline();
         let embedding = embedder.embed(task_query).await.ok();
 
         let query = SearchQuery {

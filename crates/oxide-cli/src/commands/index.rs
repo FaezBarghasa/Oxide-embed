@@ -2,7 +2,7 @@ use oxide_core::error::{OxideError, Result};
 use oxide_core::{OxideConfig, OxideManifest};
 use oxide_db::{ProjectStore, SurrealProjectStore};
 use oxide_ml::device::{device_name, optimal_batch_size};
-use oxide_ml::{CandleBertEmbedder, Embedder};
+use oxide_ml::{UnifiedEmbedder, Embedder};
 use oxide_parser::languages::get_extractor;
 use oxide_parser::{AnatomyScanner, Chunker, DocLinker, Language, ProjectWalker};
 use std::path::Path;
@@ -29,9 +29,12 @@ pub async fn handle_index(
     );
 
     let device_pref = device_override.unwrap_or(&config.embedding.device);
-    let embedder = CandleBertEmbedder::new_offline_with_device(device_pref);
+    let embedder = UnifiedEmbedder::new_offline_with_device(device_pref);
     let dev = embedder.device();
     let dev_label = device_name(dev);
+
+    // Ensure database vector index matches the active embedder's dimension
+    store.ensure_vector_dimension(embedder.dimension()).await?;
 
     // Auto-calculate maximum optimal batch size for device if not explicitly overridden
     let batch_size = batch_size_override

@@ -4,7 +4,7 @@ use oxide_core::error::{OxideError, Result};
 use oxide_core::id::{FileId, ProjectId};
 use oxide_db::{ProjectStore, SurrealProjectStore};
 use oxide_ml::Embedder;
-use oxide_ml::candle_embedder::CandleBertEmbedder;
+use oxide_ml::UnifiedEmbedder;
 use oxide_parser::Language;
 use oxide_parser::chunker::Chunker;
 use oxide_parser::doc_linker::DocLinker;
@@ -36,7 +36,7 @@ impl WorkspaceWatcher {
         let db_path = oxide_core::resolve_db_path(&self.workspace_dir)?;
 
         let store = SurrealProjectStore::open(&db_path).await?;
-        let embedder = CandleBertEmbedder::new_offline();
+        let embedder = UnifiedEmbedder::new_offline();
         let chunker = Chunker::new(512);
 
         println!(
@@ -152,7 +152,7 @@ impl WorkspaceWatcher {
         path: &Path,
         project_id: &ProjectId,
         store: &SurrealProjectStore,
-        embedder: &CandleBertEmbedder,
+        embedder: &UnifiedEmbedder,
         chunker: &Chunker,
         file_hash_cache: &mut std::collections::HashMap<PathBuf, String>,
     ) -> Result<Option<usize>> {

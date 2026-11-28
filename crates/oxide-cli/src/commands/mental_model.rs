@@ -1,7 +1,7 @@
 use oxide_core::error::{OxideError, Result};
 use oxide_core::{MentalModel, OxideManifest};
 use oxide_db::{ProjectStore, SurrealProjectStore};
-use oxide_ml::{CandleBertEmbedder, Embedder};
+use oxide_ml::{UnifiedEmbedder, Embedder};
 use std::path::Path;
 
 pub async fn handle_model_create(
@@ -25,7 +25,7 @@ pub async fn handle_model_create(
     model.referenced_symbols = symbols;
     model.referenced_files = files;
 
-    let embedder = CandleBertEmbedder::new_offline();
+    let embedder = UnifiedEmbedder::new_offline();
     let text_to_embed = format!("{}: {} {}", topic, question, answer);
     if let Ok(emb) = embedder.embed(&text_to_embed).await {
         model.embedding = Some(emb);

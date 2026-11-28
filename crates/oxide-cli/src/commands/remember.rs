@@ -6,7 +6,7 @@ use oxide_core::memory::{ConflictDetector, MemoryKind, MemoryRecord};
 use oxide_core::resolve_db_path;
 use oxide_db::{ProjectStore, SurrealProjectStore};
 use oxide_ml::Embedder;
-use oxide_ml::candle_embedder::CandleBertEmbedder;
+use oxide_ml::UnifiedEmbedder;
 use std::path::Path;
 
 pub async fn handle_remember(
@@ -44,7 +44,7 @@ pub async fn handle_remember(
     record.symbol_ref = symbol_ref.map(|s| s.to_string());
 
     // Generate local vector embedding
-    let embedder = CandleBertEmbedder::new_offline();
+    let embedder = UnifiedEmbedder::new_offline();
     let embedding = embedder.embed(content).await.ok();
 
     // Check for potential contradictions / conflicts

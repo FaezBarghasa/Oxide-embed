@@ -2,7 +2,7 @@ use oxide_core::OxideManifest;
 use oxide_core::budget::{BudgetCandidate, TokenBudgetPacker};
 use oxide_core::error::{OxideError, Result};
 use oxide_db::{GraphTraversalService, ProjectStore, SearchQuery, SurrealProjectStore};
-use oxide_ml::{CandleBertEmbedder, Embedder};
+use oxide_ml::{UnifiedEmbedder, Embedder};
 use std::path::Path;
 
 pub async fn handle_search(
@@ -54,7 +54,7 @@ pub async fn handle_search(
         return Ok(());
     }
 
-    let embedder = CandleBertEmbedder::new_offline();
+    let embedder = UnifiedEmbedder::new_offline();
     let query_embedding = embedder.embed(query_str).await.ok();
 
     let query = SearchQuery {

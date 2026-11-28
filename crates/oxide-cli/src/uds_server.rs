@@ -3,7 +3,7 @@ use oxide_core::id::ProjectId;
 use oxide_db::traversal::GraphTraversalService;
 use oxide_db::{ProjectStore, SurrealProjectStore};
 use oxide_ml::Embedder;
-use oxide_ml::candle_embedder::CandleBertEmbedder;
+use oxide_ml::UnifiedEmbedder;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
@@ -65,7 +65,7 @@ impl UdsServer {
 
         let db_path = oxide_core::resolve_db_path(&self.workspace_dir)?;
         let store = SurrealProjectStore::open(&db_path).await?;
-        let _embedder = CandleBertEmbedder::new_offline();
+        let _embedder = UnifiedEmbedder::new_offline();
 
         let manifest = oxide_core::OxideManifest::load_from_dir(&oxide_dir)?;
         let project_id = manifest.project_id;
@@ -74,7 +74,7 @@ impl UdsServer {
             match listener.accept().await {
                 Ok((stream, _addr)) => {
                     let store_clone = store.clone();
-                    let embedder_clone = CandleBertEmbedder::new_offline();
+                    let embedder_clone = UnifiedEmbedder::new_offline();
                     let pid = project_id.clone();
                     let ws = self.workspace_dir.clone();
 
@@ -98,7 +98,7 @@ impl UdsServer {
         workspace_dir: PathBuf,
         project_id: ProjectId,
         store: SurrealProjectStore,
-        embedder: CandleBertEmbedder,
+        embedder: UnifiedEmbedder,
     ) -> Result<()> {
         let (reader, mut writer) = stream.into_split();
         let mut lines = BufReader::new(reader).lines();
@@ -141,7 +141,7 @@ impl UdsServer {
         _workspace_dir: &Path,
         project_id: &ProjectId,
         store: &SurrealProjectStore,
-        embedder: &CandleBertEmbedder,
+        embedder: &UnifiedEmbedder,
     ) -> UdsResponse {
         match req.method.as_str() {
             "ping" => UdsResponse {

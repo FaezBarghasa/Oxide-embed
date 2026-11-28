@@ -1,7 +1,7 @@
 use oxide_core::error::{OxideError, Result};
 use oxide_core::{OxideManifest, ReflectEngine, RrfCandidate};
 use oxide_db::{ProjectStore, SearchQuery, SurrealProjectStore};
-use oxide_ml::{CandleBertEmbedder, Embedder};
+use oxide_ml::{UnifiedEmbedder, Embedder};
 use std::path::Path;
 
 pub async fn handle_reflect(
@@ -19,7 +19,7 @@ pub async fn handle_reflect(
     let db_path = oxide_dir.join(&manifest.storage.path);
     let store = SurrealProjectStore::open(&db_path).await?;
 
-    let embedder = CandleBertEmbedder::new_offline();
+    let embedder = UnifiedEmbedder::new_offline();
     let query_emb = embedder.embed(query).await?;
 
     let engine = ReflectEngine::new(token_budget);

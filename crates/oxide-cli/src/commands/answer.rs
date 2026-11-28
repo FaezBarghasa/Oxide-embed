@@ -5,7 +5,7 @@ use oxide_core::resolve_db_path;
 use oxide_db::traversal::GraphTraversalService;
 use oxide_db::{ProjectStore, SearchQuery, SurrealProjectStore};
 use oxide_ml::Embedder;
-use oxide_ml::candle_embedder::CandleBertEmbedder;
+use oxide_ml::UnifiedEmbedder;
 use std::path::Path;
 
 pub async fn handle_answer(
@@ -30,7 +30,7 @@ pub async fn handle_answer(
     };
 
     // 1. Embed query
-    let embedder = CandleBertEmbedder::new_offline();
+    let embedder = UnifiedEmbedder::new_offline();
     let query_emb = embedder.embed(question).await.ok();
 
     // 2. Recall top matching memories
