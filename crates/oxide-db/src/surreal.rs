@@ -208,7 +208,9 @@ impl MentalModelRow {
 impl ProjectStore for SurrealProjectStore {
     async fn open<P: AsRef<Path> + Send + Sync>(path: P) -> Result<Self> {
         let db_path = path.as_ref();
-        let db = Surreal::new::<SurrealKv>(db_path)
+        let config = surrealdb::opt::Config::new()
+            .datastore_option("experimental_upgrade_from_3x", "true");
+        let db = Surreal::new::<SurrealKv>((db_path, config))
             .await
             .map_err(|e| OxideError::Database(e.to_string()))?;
 
