@@ -98,26 +98,35 @@ impl EMeansClusterer {
         let k = self.config.k.min(n);
         let gamma = self.config.compute_decay_rate(n);
 
-        // Deterministic k-means++-style spread initialization
+        // Accelerated O(K N d) running-minimum k-means++ spread initialization
         let mut centroids = Vec::with_capacity(k);
         centroids.push(vectors[0].clone());
+
+        let mut min_distances: Vec<f32> = vectors
+            .iter()
+            .map(|v| euclidean_sq(v, &centroids[0]))
+            .collect();
 
         while centroids.len() < k {
             let mut best_dist = -1.0f32;
             let mut best_idx = 0;
 
-            for (i, vec) in vectors.iter().enumerate() {
-                let min_dist = centroids
-                    .iter()
-                    .map(|c| euclidean_sq(vec, c))
-                    .fold(f32::INFINITY, f32::min);
-
-                if min_dist > best_dist {
-                    best_dist = min_dist;
+            for (i, &d) in min_distances.iter().enumerate() {
+                if d > best_dist {
+                    best_dist = d;
                     best_idx = i;
                 }
             }
-            centroids.push(vectors[best_idx].clone());
+
+            let new_c = vectors[best_idx].clone();
+            // Update running min distances in O(N d)
+            for (i, v) in vectors.iter().enumerate() {
+                let d = euclidean_sq(v, &new_c);
+                if d < min_distances[i] {
+                    min_distances[i] = d;
+                }
+            }
+            centroids.push(new_c);
         }
 
         let mut cluster_counts = vec![1.0f32; k];

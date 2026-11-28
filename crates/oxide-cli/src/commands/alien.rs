@@ -48,6 +48,15 @@ pub async fn handle_alien(
         }
     }
 
+    // Also check src/lib.rs and src/main.rs for #![no_std]
+    let lib_rs = project_dir.join("src/lib.rs");
+    let main_rs = project_dir.join("src/main.rs");
+    if let Ok(src) = std::fs::read_to_string(&lib_rs).or_else(|_| std::fs::read_to_string(&main_rs))
+        && src.contains("#![no_std]")
+    {
+        is_no_std = true;
+    }
+
     // Inspect registered workspace crates from store if initialized
     let mut candidate_crate_catalog = Vec::new();
     if let Ok(db_path) = oxide_core::resolve_db_path(project_dir)

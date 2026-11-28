@@ -15,8 +15,21 @@ pub mod typescript;
 pub mod yaml;
 
 use crate::language::Language;
-use oxide_core::id::FileId;
+use oxide_core::id::{FileId, bytes_to_hex};
 use oxide_core::{CallEdge, ImportEdge, SymbolRecord};
+use sha2::{Digest, Sha256};
+
+/// Computes a deterministic content-based SHA-256 fingerprint for a symbol's AST body or text.
+/// Avoids line-number sensitivity so inserting blank lines elsewhere does not falsely invalidate unchanged symbols.
+pub fn compute_symbol_fingerprint(prefix: &str, name: &str, content: &str) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(prefix.as_bytes());
+    hasher.update(b":");
+    hasher.update(name.as_bytes());
+    hasher.update(b":");
+    hasher.update(content.as_bytes());
+    bytes_to_hex(&hasher.finalize())
+}
 
 pub trait LanguageExtractor {
     fn extract_symbols(&self, file_id: &FileId, content: &str) -> Vec<SymbolRecord>;

@@ -38,7 +38,8 @@ fn traverse_node(node: Node, content: &str, file_id: &FileId, symbols: &mut Vec<
             .ok()
             .map(|text| text.lines().next().unwrap_or("").trim().to_string());
 
-        let fingerprint = format!("fn:{}:{}-{}", name, start_point.row + 1, end_point.row + 1);
+        let node_text = node.utf8_text(content.as_bytes()).unwrap_or("");
+        let fingerprint = super::compute_symbol_fingerprint("fn", name, node_text);
         let symbol_id = SymbolId::new(file_id, name);
 
         symbols.push(SymbolRecord {
