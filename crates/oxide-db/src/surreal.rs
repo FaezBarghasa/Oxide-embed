@@ -1145,6 +1145,17 @@ impl ProjectStore for SurrealProjectStore {
     }
 
     async fn ensure_vector_dimension(&self, dim: usize) -> Result<()> {
+        let cleanup_sql = format!(
+            r#"
+            UPDATE chunk SET embedding = NONE WHERE embedding != NONE AND (embedding_dim != {dim} OR array::len(embedding) != {dim});
+            UPDATE memory_record SET embedding = NONE WHERE embedding != NONE AND array::len(embedding) != {dim};
+            UPDATE procedural_skill SET embedding = NONE WHERE embedding != NONE AND array::len(embedding) != {dim};
+            UPDATE mental_model SET embedding = NONE WHERE embedding != NONE AND array::len(embedding) != {dim};
+            UPDATE crate_catalog SET embedding = NONE WHERE embedding != NONE AND array::len(embedding) != {dim};
+            "#
+        );
+        let _ = self.db.query(cleanup_sql).await;
+
         let alter_sql = format!(
             r#"
             REMOVE INDEX IF EXISTS chunk_vector_idx ON chunk;

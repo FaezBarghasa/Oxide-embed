@@ -271,3 +271,54 @@ async fn test_typed_semantic_memory_crud_and_recall_inner() {
         .await
         .expect("link memory to symbol");
 }
+
+#[test]
+fn test_ensure_vector_dimension_migration() {
+    std::thread::Builder::new()
+        .stack_size(8 * 1024 * 1024)
+        .spawn(|| {
+            tokio::runtime::Builder::new_multi_thread()
+                .enable_all()
+                .thread_stack_size(8 * 1024 * 1024)
+                .build()
+                .unwrap()
+                .block_on(test_ensure_vector_dimension_migration_inner());
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+async fn test_ensure_vector_dimension_migration_inner() {
+    let temp_dir = std::env::temp_dir().join("oxide_test_vec_dim_migration");
+    let _ = std::fs::remove_dir_all(&temp_dir);
+
+    let store = SurrealProjectStore::open(&temp_dir)
+        .await
+        .expect("open store");
+
+    let file_id = FileId::from_relative_path("test.rs");
+    let chunk = ChunkRecord {
+        id: oxide_core::id::ChunkId::new(&file_id, None, "symbol_chunk", "hash1"),
+        file_id,
+        symbol_id: None,
+        kind: ChunkKind::SymbolChunk,
+        text: "fn test() {}".into(),
+        outline: None,
+        content_hash: "hash1".into(),
+        start_line: 1,
+        end_line: 10,
+        embedding: Some(vec![0.1f32; 384]),
+        embedding_model: Some("bge-small-en-v1.5".into()),
+        embedding_dim: Some(384),
+        vector_set_id: None,
+        updated_at: chrono::Utc::now(),
+    };
+    store.upsert_chunk(&chunk).await.expect("upsert chunk 384");
+
+    // Now change dimension to 1024
+    let res = store.ensure_vector_dimension(1024).await;
+    println!("ensure_vector_dimension(1024) result: {:?}", res);
+    assert!(res.is_ok(), "ensure_vector_dimension should succeed during dimension change");
+}
+

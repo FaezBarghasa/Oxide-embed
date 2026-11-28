@@ -107,4 +107,6 @@ pub trait ProjectStore: Send + Sync {
 
     async fn export_surql(&self) -> Result<String>;
     async fn import_surql(&self, content: &str) -> Result<()>;
+
+    async fn ensure_vector_dimension(&self, dim: usize) -> Result<()>;
 }
