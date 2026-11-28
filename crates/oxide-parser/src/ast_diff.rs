@@ -144,7 +144,10 @@ impl AstDiffEngine {
                         new_lines,
                     } => {
                         let desc = if old_lines == new_lines {
-                            format!("Body logic rewritten ({} lines, fingerprint updated)", new_lines)
+                            format!(
+                                "Body logic rewritten ({} lines, fingerprint updated)",
+                                new_lines
+                            )
                         } else {
                             format!("Body modified (lines: {} ➔ {})", old_lines, new_lines)
                         };

@@ -76,7 +76,9 @@ impl EMeansClusterer {
     pub fn fit(&self, vectors: &[Vec<f32>]) -> Result<EMeansResult> {
         let n = vectors.len();
         if n == 0 {
-            return Err(OxideError::Ml("Cannot fit e-means on empty vector dataset".into()));
+            return Err(OxideError::Ml(
+                "Cannot fit e-means on empty vector dataset".into(),
+            ));
         }
         let dim = vectors[0].len();
         if dim == 0 {
@@ -86,7 +88,9 @@ impl EMeansClusterer {
             if v.len() != dim {
                 return Err(OxideError::Ml(format!(
                     "Vector dimension mismatch at index {}: expected {}, got {}",
-                    idx, dim, v.len()
+                    idx,
+                    dim,
+                    v.len()
                 )));
             }
         }
@@ -147,8 +151,7 @@ impl EMeansClusterer {
                     }
 
                     // 2. Exponential Moving Average update
-                    cluster_counts[nearest_c] =
-                        (1.0 - gamma) * cluster_counts[nearest_c] + gamma;
+                    cluster_counts[nearest_c] = (1.0 - gamma) * cluster_counts[nearest_c] + gamma;
 
                     let effective_lr = gamma / cluster_counts[nearest_c].max(1e-4);
                     for d in 0..dim {
@@ -172,8 +175,8 @@ impl EMeansClusterer {
                             for x in batch {
                                 let d = euclidean_sq(x, &centroids[c_idx]);
                                 if d > max_err {
-                                  max_err = d;
-                                  revival_vec = x;
+                                    max_err = d;
+                                    revival_vec = x;
                                 }
                             }
 
@@ -220,7 +223,9 @@ impl EMeansClusterer {
     /// Predicts the nearest cluster index for a query vector.
     pub fn predict(centroids: &[Vec<f32>], vector: &[f32]) -> Result<usize> {
         if centroids.is_empty() {
-            return Err(OxideError::Ml("No centroids available for prediction".into()));
+            return Err(OxideError::Ml(
+                "No centroids available for prediction".into(),
+            ));
         }
         let mut nearest = 0;
         let mut min_d = f32::INFINITY;

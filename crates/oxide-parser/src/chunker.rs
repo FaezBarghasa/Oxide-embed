@@ -265,12 +265,7 @@ impl Chunker {
 
 /// Identifies clean syntactic boundaries (blank lines, statement terminators `;` / `}`,
 /// or statement keywords at base indentation) to prevent cutting through the middle of expressions.
-fn find_syntactic_boundary(
-    lines: &[&str],
-    start: usize,
-    end: usize,
-    target_lines: usize,
-) -> usize {
+fn find_syntactic_boundary(lines: &[&str], start: usize, end: usize, target_lines: usize) -> usize {
     if end <= start + target_lines {
         return end;
     }

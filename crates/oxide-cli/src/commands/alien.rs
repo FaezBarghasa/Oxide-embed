@@ -21,23 +21,28 @@ pub async fn handle_alien(
     let mut is_no_std = false;
     let mut uses_async = false;
 
-    if cargo_path.exists() {
-        if let Ok(cargo_content) = std::fs::read_to_string(&cargo_path) {
-            if cargo_content.contains("no_std") {
-                is_no_std = true;
-            }
-            if cargo_content.contains("tokio") || cargo_content.contains("embassy") || cargo_content.contains("async-std") {
-                uses_async = true;
-            }
-            for line in cargo_content.lines() {
-                let trimmed = line.trim();
-                if trimmed.contains('=') && !trimmed.starts_with('#') && !trimmed.starts_with('[') {
-                    if let Some(dep_name) = trimmed.split('=').next() {
-                        let dep = dep_name.trim().trim_matches('"');
-                        if !dep.is_empty() && dep.len() < 30 {
-                            detected_deps.push(dep.to_string());
-                        }
-                    }
+    if cargo_path.exists()
+        && let Ok(cargo_content) = std::fs::read_to_string(&cargo_path)
+    {
+        if cargo_content.contains("no_std") {
+            is_no_std = true;
+        }
+        if cargo_content.contains("tokio")
+            || cargo_content.contains("embassy")
+            || cargo_content.contains("async-std")
+        {
+            uses_async = true;
+        }
+        for line in cargo_content.lines() {
+            let trimmed = line.trim();
+            if trimmed.contains('=')
+                && !trimmed.starts_with('#')
+                && !trimmed.starts_with('[')
+                && let Some(dep_name) = trimmed.split('=').next()
+            {
+                let dep = dep_name.trim().trim_matches('"');
+                if !dep.is_empty() && dep.len() < 30 {
+                    detected_deps.push(dep.to_string());
                 }
             }
         }
@@ -45,13 +50,16 @@ pub async fn handle_alien(
 
     // Inspect registered workspace crates from store if initialized
     let mut candidate_crate_catalog = Vec::new();
-    if let Ok(db_path) = oxide_core::resolve_db_path(project_dir) {
-        if let Ok(store) = SurrealProjectStore::open(&db_path).await {
-            if let Ok(catalog) = store.list_crate_catalog().await {
-                for c in catalog {
-                    candidate_crate_catalog.push(format!("`{}`: {}", c.crate_name, c.description.unwrap_or_default()));
-                }
-            }
+    if let Ok(db_path) = oxide_core::resolve_db_path(project_dir)
+        && let Ok(store) = SurrealProjectStore::open(&db_path).await
+        && let Ok(catalog) = store.list_crate_catalog().await
+    {
+        for c in catalog {
+            candidate_crate_catalog.push(format!(
+                "`{}`: {}",
+                c.crate_name,
+                c.description.unwrap_or_default()
+            ));
         }
     }
 

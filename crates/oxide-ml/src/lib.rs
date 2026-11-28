@@ -1,7 +1,7 @@
 pub mod candle_embedder;
 pub mod device;
-pub mod emeans;
 pub mod embedder;
+pub mod emeans;
 pub mod mock;
 pub mod model;
 pub mod modernbert_embedder;
@@ -10,8 +10,8 @@ pub mod qwen_embedder;
 pub mod rerank;
 
 pub use candle_embedder::{CandleBertEmbedder, cluster_embeddings, cosine_similarity};
-pub use emeans::{EMeansClusterer, EMeansConfig, EMeansResult};
 pub use embedder::Embedder;
+pub use emeans::{EMeansClusterer, EMeansConfig, EMeansResult};
 pub use mock::MockEmbedder;
 pub use model::ModelManager;
 pub use modernbert_embedder::ModernBertEmbedder;

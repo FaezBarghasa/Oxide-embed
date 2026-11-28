@@ -235,8 +235,7 @@ impl GraphTraversalService {
         seed_symbols: &[String],
         top_k: usize,
     ) -> Result<Vec<(String, f32)>> {
-        let sql =
-            "SELECT caller_id, caller_name, callee_name, in, out, weight FROM calls WHERE valid_to IS NONE;";
+        let sql = "SELECT caller_id, caller_name, callee_name, in, out, weight FROM calls WHERE valid_to IS NONE;";
         let mut res = store
             .db()
             .query(sql)
@@ -261,20 +260,26 @@ impl GraphTraversalService {
         for v in raw_edges {
             if let Ok(row) = serde_json::from_value::<EdgeRow>(v) {
                 // Prefer qualified caller_id / in record ID to avoid mega-node name collisions
-                let source = row.caller_id
+                let source = row
+                    .caller_id
                     .filter(|s| !s.is_empty())
                     .or_else(|| {
                         row.in_record.and_then(|val| match val {
-                            serde_json::Value::String(s) => Some(s.strip_prefix("symbol:").unwrap_or(&s).to_string()),
+                            serde_json::Value::String(s) => {
+                                Some(s.strip_prefix("symbol:").unwrap_or(&s).to_string())
+                            }
                             _ => None,
                         })
                     })
                     .or(row.caller_name)
                     .unwrap_or_default();
 
-                let target = row.out_record
+                let target = row
+                    .out_record
                     .and_then(|val| match val {
-                        serde_json::Value::String(s) => Some(s.strip_prefix("symbol:").unwrap_or(&s).to_string()),
+                        serde_json::Value::String(s) => {
+                            Some(s.strip_prefix("symbol:").unwrap_or(&s).to_string())
+                        }
                         _ => None,
                     })
                     .or(row.callee_name)
