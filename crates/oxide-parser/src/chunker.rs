@@ -79,7 +79,7 @@ impl Chunker {
                     return;
                 }
                 let (first_sym, _, start_line, _) = match pending.first() {
-                    Some(f) => *f,
+                    Some(f) => (f.0, f.1.as_str(), f.2, f.3),
                     None => return,
                 };
                 let end_line = pending.last().map(|p| p.3).unwrap_or(start_line);
@@ -293,7 +293,6 @@ fn find_syntactic_boundary(
             let next_trimmed = lines[i + 1].trim_start();
             if !next_trimmed.is_empty() {
                 best_split = i + 1;
-                best_score = 100;
                 break;
             }
         }

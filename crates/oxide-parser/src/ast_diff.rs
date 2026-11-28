@@ -10,7 +10,8 @@ pub enum SymbolChangeKind {
         new_signature: String,
     },
     ModifiedBody {
-        lines_changed: usize,
+        old_lines: usize,
+        new_lines: usize,
     },
     Unchanged,
 }
@@ -44,28 +45,36 @@ impl AstDiffEngine {
         let mut diffs = Vec::new();
         use std::collections::HashMap;
 
-        let mut old_map: HashMap<&str, &SymbolRecord> = HashMap::new();
+        // Key symbols by unique scoped identifier: kind:qualified_name
+        let symbol_key = |s: &SymbolRecord| -> String {
+            let qname = s.qualified_name.as_deref().unwrap_or(&s.name);
+            format!("{}:{}", s.kind.as_str(), qname)
+        };
+
+        let mut old_map: HashMap<String, &SymbolRecord> = HashMap::new();
         for s in old_symbols {
-            old_map.insert(&s.name, s);
+            old_map.insert(symbol_key(s), s);
         }
 
-        let mut new_map: HashMap<&str, &SymbolRecord> = HashMap::new();
+        let mut new_map: HashMap<String, &SymbolRecord> = HashMap::new();
         for s in new_symbols {
-            new_map.insert(&s.name, s);
+            new_map.insert(symbol_key(s), s);
         }
 
         // Check added & modified
-        for (name, new_sym) in &new_map {
-            if let Some(old_sym) = old_map.get(name) {
+        for (key, new_sym) in &new_map {
+            if let Some(old_sym) = old_map.get(key) {
                 let sig_changed = match (&old_sym.signature, &new_sym.signature) {
                     (Some(o), Some(n)) => o != n,
                     (None, None) => false,
                     _ => true,
                 };
 
+                let disp_name = new_sym.qualified_name.as_deref().unwrap_or(&new_sym.name);
+
                 if sig_changed {
                     diffs.push(SymbolDiff {
-                        symbol_name: name.to_string(),
+                        symbol_name: disp_name.to_string(),
                         symbol_kind: new_sym.kind.as_str().to_string(),
                         change: SymbolChangeKind::ModifiedSignature {
                             old_signature: old_sym.signature.clone().unwrap_or_default(),
@@ -76,19 +85,20 @@ impl AstDiffEngine {
                 } else if old_sym.fingerprint != new_sym.fingerprint {
                     let old_lines = (old_sym.end_line - old_sym.start_line) + 1;
                     let new_lines = (new_sym.end_line - new_sym.start_line) + 1;
-                    let diff_lines = (old_lines as isize - new_lines as isize).unsigned_abs();
                     diffs.push(SymbolDiff {
-                        symbol_name: name.to_string(),
+                        symbol_name: disp_name.to_string(),
                         symbol_kind: new_sym.kind.as_str().to_string(),
                         change: SymbolChangeKind::ModifiedBody {
-                            lines_changed: diff_lines,
+                            old_lines,
+                            new_lines,
                         },
                         file_path: file_path.to_string(),
                     });
                 }
             } else {
+                let disp_name = new_sym.qualified_name.as_deref().unwrap_or(&new_sym.name);
                 diffs.push(SymbolDiff {
-                    symbol_name: name.to_string(),
+                    symbol_name: disp_name.to_string(),
                     symbol_kind: new_sym.kind.as_str().to_string(),
                     change: SymbolChangeKind::Added,
                     file_path: file_path.to_string(),
@@ -97,10 +107,11 @@ impl AstDiffEngine {
         }
 
         // Check deleted
-        for (name, old_sym) in &old_map {
-            if !new_map.contains_key(name) {
+        for (key, old_sym) in &old_map {
+            if !new_map.contains_key(key) {
+                let disp_name = old_sym.qualified_name.as_deref().unwrap_or(&old_sym.name);
                 diffs.push(SymbolDiff {
-                    symbol_name: name.to_string(),
+                    symbol_name: disp_name.to_string(),
                     symbol_kind: old_sym.kind.as_str().to_string(),
                     change: SymbolChangeKind::Deleted,
                     file_path: file_path.to_string(),
@@ -128,10 +139,17 @@ impl AstDiffEngine {
                         "⚠️ Sig Changed",
                         format!("`{}` ➔ `{}`", old_signature, new_signature),
                     ),
-                    SymbolChangeKind::ModifiedBody { lines_changed } => (
-                        "✏️ Body Modified",
-                        format!("~{} lines changed", lines_changed),
-                    ),
+                    SymbolChangeKind::ModifiedBody {
+                        old_lines,
+                        new_lines,
+                    } => {
+                        let desc = if old_lines == new_lines {
+                            format!("Body logic rewritten ({} lines, fingerprint updated)", new_lines)
+                        } else {
+                            format!("Body modified (lines: {} ➔ {})", old_lines, new_lines)
+                        };
+                        ("✏️ Body Modified", desc)
+                    }
                     SymbolChangeKind::Unchanged => ("Unchanged", String::new()),
                 };
                 md.push_str(&format!(

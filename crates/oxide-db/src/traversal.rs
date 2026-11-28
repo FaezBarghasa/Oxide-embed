@@ -236,7 +236,7 @@ impl GraphTraversalService {
         top_k: usize,
     ) -> Result<Vec<(String, f32)>> {
         let sql =
-            "SELECT caller_name, callee_name, weight FROM calls WHERE valid_to IS NONE LIMIT 5000;";
+            "SELECT caller_id, caller_name, callee_name, in, out, weight FROM calls WHERE valid_to IS NONE;";
         let mut res = store
             .db()
             .query(sql)
@@ -245,8 +245,13 @@ impl GraphTraversalService {
 
         #[derive(Deserialize)]
         struct EdgeRow {
+            caller_id: Option<String>,
             caller_name: Option<String>,
             callee_name: Option<String>,
+            #[serde(rename = "in")]
+            in_record: Option<serde_json::Value>,
+            #[serde(rename = "out")]
+            out_record: Option<serde_json::Value>,
             #[serde(default)]
             weight: Option<f32>,
         }
@@ -254,16 +259,34 @@ impl GraphTraversalService {
         let raw_edges: Vec<serde_json::Value> = res.take(0).unwrap_or_default();
         let mut edges = Vec::new();
         for v in raw_edges {
-            if let Ok(row) = serde_json::from_value::<EdgeRow>(v)
-                && let (Some(c), Some(t)) = (row.caller_name, row.callee_name)
-                && !c.is_empty()
-                && !t.is_empty()
-            {
-                edges.push(crate::ppr::GraphEdge {
-                    source: c,
-                    target: t,
-                    weight: row.weight.unwrap_or(1.0),
-                });
+            if let Ok(row) = serde_json::from_value::<EdgeRow>(v) {
+                // Prefer qualified caller_id / in record ID to avoid mega-node name collisions
+                let source = row.caller_id
+                    .filter(|s| !s.is_empty())
+                    .or_else(|| {
+                        row.in_record.and_then(|val| match val {
+                            serde_json::Value::String(s) => Some(s.strip_prefix("symbol:").unwrap_or(&s).to_string()),
+                            _ => None,
+                        })
+                    })
+                    .or(row.caller_name)
+                    .unwrap_or_default();
+
+                let target = row.out_record
+                    .and_then(|val| match val {
+                        serde_json::Value::String(s) => Some(s.strip_prefix("symbol:").unwrap_or(&s).to_string()),
+                        _ => None,
+                    })
+                    .or(row.callee_name)
+                    .unwrap_or_default();
+
+                if !source.is_empty() && !target.is_empty() {
+                    edges.push(crate::ppr::GraphEdge {
+                        source,
+                        target,
+                        weight: row.weight.unwrap_or(1.0),
+                    });
+                }
             }
         }
 

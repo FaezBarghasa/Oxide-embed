@@ -35,12 +35,23 @@ pub struct AlienHypothesis {
     pub adr_markdown: String,
 }
 
+/// Contextual profile of the target project derived from its dependencies and AST.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct ProjectContextProfile {
+    pub project_name: String,
+    pub is_no_std: bool,
+    pub uses_async: bool,
+    pub detected_dependencies: Vec<String>,
+    pub candidate_crate_catalog: Vec<String>,
+    pub anti_patterns: Vec<String>,
+}
+
 /// The Alien Space Architecture Discovery Engine.
 ///
 /// Samples candidate architectural combinations along the dual manifold:
 /// Score(beta) = (1 - beta) * z(coherence) + beta * z(-availability)
 ///
-/// Grounded in "The Alien Space of Science" (arXiv:2603.01092).
+/// Grounded in "The Alien Space of Science" (arXiv:2603.01092) and real project analysis.
 pub struct AlienEngine {
     canonical_atoms: Vec<ArchitectureAtom>,
 }
@@ -59,7 +70,7 @@ impl AlienEngine {
                 name: "Lock-Free SPSC Circular DMA Buffer".into(),
                 category: AtomCategory::Concurrency,
                 description: "Single-producer single-consumer circular buffer with atomic head/tail pointers and cache-line padding (64B).".into(),
-                provenance: "HFT / Embedded Audio DSP".into(),
+                provenance: "HFT / Embedded Audio DSP (synth_j)".into(),
                 invariant_rule: "Zero mutex locks; zero allocations inside critical loop.".into(),
             },
             ArchitectureAtom {
@@ -75,7 +86,7 @@ impl AlienEngine {
                 name: "Zero-Copy Postcard Wire Protocol".into(),
                 category: AtomCategory::Networking,
                 description: "Compact binary serialization with zero runtime heap allocation and compile-time struct layout validation.".into(),
-                provenance: "no_std Embedded Systems".into(),
+                provenance: "no_std Embedded Systems (mqtt-async-embedded)".into(),
                 invariant_rule: "Direct buffer deserialization with zero dynamic allocations.".into(),
             },
             ArchitectureAtom {
@@ -83,15 +94,23 @@ impl AlienEngine {
                 name: "Static Statically-Bounded Arena Allocator".into(),
                 category: AtomCategory::Memory,
                 description: "Fixed-size contiguous slab memory with monotonic bump allocation and wholesale frame resets.".into(),
-                provenance: "Game Engines / Real-Time CAD".into(),
+                provenance: "Game Engines / Real-Time CAD (Oxide-3d)".into(),
                 invariant_rule: "Strict O(1) allocation time, zero fragmentation, bounded RAM.".into(),
             },
             ArchitectureAtom {
+                id: "emeans_clustering".into(),
+                name: "e-means Mini-Batch Clustering Engine".into(),
+                category: AtomCategory::DataStructure,
+                description: "Fast exponential moving average centroid tracking with dead-cluster revival for massive embedding spaces.".into(),
+                provenance: "Meta FAIR / Vector Quantization (arXiv:2611.09501)".into(),
+                invariant_rule: "Convergence in <= 2.5 epochs with 10x-45x speedup over Lloyd's k-means.".into(),
+            },
+            ArchitectureAtom {
                 id: "ppr_graph_diffusion".into(),
-                name: "Personalized PageRank (PPR) Graph Diffusion".into(),
+                name: "HippoRAG 2 Personalized PageRank Graph Diffusion".into(),
                 category: AtomCategory::DataStructure,
                 description: "In-memory power iteration over CSR adjacency matrix to compute continuous relevance across 4-6 hops.".into(),
-                provenance: "HippoRAG / Network Science".into(),
+                provenance: "HippoRAG 2 / Network Science (arXiv:2405.14831)".into(),
                 invariant_rule: "Sub-millisecond multi-hop association without BFS combinatorial explosion.".into(),
             },
             ArchitectureAtom {
@@ -103,18 +122,18 @@ impl AlienEngine {
                 invariant_rule: "Zero cross-chunk semantic pollution; exact symbol slicing.".into(),
             },
             ArchitectureAtom {
-                id: "io_uring_reactor".into(),
-                name: "Kernel-Bypass Edge-Triggered Event Reactor".into(),
-                category: AtomCategory::HardwareInterface,
-                description: "Direct submission and completion queues over io_uring with zero userspace context switching.".into(),
-                provenance: "Linux High-Performance Networking".into(),
-                invariant_rule: "Batch syscall submission with zero per-event syscall overhead.".into(),
+                id: "quic_h3_reactor".into(),
+                name: "QUIC / H3 Zero-RTT Edge Protocol".into(),
+                category: AtomCategory::Networking,
+                description: "Direct connection multiplexing with rustls aws-lc-rs and zero-head-of-line blocking.".into(),
+                provenance: "Edge Networking (edgeray-workspace / rutls)".into(),
+                invariant_rule: "Single-handshake secure transport with connection migration.".into(),
             },
             ArchitectureAtom {
                 id: "cast_chunking".into(),
-                name: "cAST Syntax-Directed Recursive Chunking".into(),
+                name: "cAST Syntactic Statement Boundary Chunking".into(),
                 category: AtomCategory::CompilerGuarantee,
-                description: "Recursive AST node decomposition for oversized blocks combined with sibling node agglomeration for getters.".into(),
+                description: "Recursive AST node decomposition along valid statement/block boundaries combined with sibling leaf agglomeration.".into(),
                 provenance: "cAST (arXiv:2506.15655)".into(),
                 invariant_rule: "Every chunk is a 100% syntactically valid AST unit.".into(),
             },
@@ -127,14 +146,17 @@ impl AlienEngine {
         &self.canonical_atoms
     }
 
-    /// Evaluates mutual coherence of a set of architecture atoms.
-    pub fn evaluate_coherence(&self, atoms: &[ArchitectureAtom]) -> f32 {
+    /// Evaluates mutual coherence of a set of architecture atoms against project context.
+    pub fn evaluate_coherence(
+        &self,
+        atoms: &[ArchitectureAtom],
+        profile: Option<&ProjectContextProfile>,
+    ) -> f32 {
         if atoms.is_empty() {
             return 0.0;
         }
 
         let mut score = 1.0f32;
-        // Mutually reinforcing combinations get high coherence
         let has_no_heap = atoms
             .iter()
             .any(|a| a.id == "static_arena_bump" || a.id == "lock_free_spsc");
@@ -146,6 +168,19 @@ impl AlienEngine {
         }
         if has_typestate && has_no_heap {
             score += 0.3;
+        }
+
+        if let Some(prof) = profile {
+            if prof.is_no_std && has_no_heap {
+                score += 0.3;
+            }
+            if prof.uses_async
+                && atoms
+                    .iter()
+                    .any(|a| a.id == "quic_h3_reactor" || a.id == "ppr_graph_diffusion")
+            {
+                score += 0.2;
+            }
         }
 
         score.min(2.0) / 2.0
@@ -161,24 +196,34 @@ impl AlienEngine {
         let distinct_provenances: std::collections::HashSet<&str> =
             atoms.iter().map(|a| a.provenance.as_str()).collect();
 
-        // Crossing multiple disparate engineering domains increases unavailability
         let diversity = distinct_provenances.len() as f32 / atoms.len() as f32;
         (diversity * 0.8 + 0.2).min(1.0)
     }
 
     /// Samples candidate architectural combinations along the Alien Space Pareto front.
-    ///
-    /// Score(beta) = (1 - beta) * coherence + beta * unavailability
     pub fn sample_hypotheses(
         &self,
         target_domain: &str,
         beta: f32,
         top_k: usize,
     ) -> Vec<AlienHypothesis> {
+        let profile = ProjectContextProfile {
+            project_name: target_domain.to_string(),
+            ..Default::default()
+        };
+        self.sample_hypotheses_with_profile(&profile, beta, top_k)
+    }
+
+    /// Samples candidate architectural combinations grounded in a target project profile.
+    pub fn sample_hypotheses_with_profile(
+        &self,
+        profile: &ProjectContextProfile,
+        beta: f32,
+        top_k: usize,
+    ) -> Vec<AlienHypothesis> {
         let b = beta.clamp(0.0, 1.0);
         let mut candidates = Vec::new();
 
-        // Generate combinations of size 3 from canonical atoms
         let n = self.canonical_atoms.len();
         for i in 0..n {
             for j in (i + 1)..n {
@@ -189,7 +234,7 @@ impl AlienEngine {
                         self.canonical_atoms[k].clone(),
                     ];
 
-                    let coh = self.evaluate_coherence(&tuple);
+                    let coh = self.evaluate_coherence(&tuple, Some(profile));
                     let unavail = self.evaluate_unavailability(&tuple);
                     let fusion = (1.0 - b) * coh + b * unavail;
 
@@ -210,14 +255,24 @@ impl AlienEngine {
                         tuple[2].provenance
                     );
 
+                    let crate_rec = if !profile.candidate_crate_catalog.is_empty() {
+                        format!(
+                            "\n## Reusable Workspace Crates (from ~/RustroverProjects/)\n- {}\n",
+                            profile.candidate_crate_catalog.join("\n- ")
+                        )
+                    } else {
+                        String::new()
+                    };
+
                     let adr_markdown = format!(
                         "# Architectural Decision Record (Alien Proposal)\n\n\
-                        ## Context\nTarget Domain: `{}` | Tradeoff Beta: {:.2}\n\n\
+                        ## Context\nTarget Project: `{}` | Tradeoff Beta: {:.2}{}\n\n\
                         ## Proposed Architecture\n- **{}**: {}\n- **{}**: {}\n- **{}**: {}\n\n\
                         ## Invariant & Soundness Guarantees\n1. {}\n2. {}\n3. {}\n\n\
                         ## Metrics\n- Coherence Score: {:.3}\n- Unavailability (Cognitive Distance): {:.3}\n- Alien Fusion Score: {:.3}\n",
-                        target_domain,
+                        profile.project_name,
                         b,
+                        crate_rec,
                         tuple[0].name,
                         tuple[0].description,
                         tuple[1].name,
