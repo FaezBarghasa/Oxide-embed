@@ -590,6 +590,11 @@ impl ProjectStore for SurrealProjectStore {
                 .collect();
             conditions.push(format!("({})", tag_conds.join(" OR ")));
         }
+        if let Some(ref emb) = query_emb {
+            conditions.push("embedding IS NOT NONE".to_string());
+            conditions.push(format!("array::len(embedding) = {}", emb.len()));
+        }
+
         let where_clause = if conditions.is_empty() {
             String::new()
         } else {
@@ -629,10 +634,13 @@ impl ProjectStore for SurrealProjectStore {
         embedding: &[f32],
         threshold: f32,
     ) -> Result<Vec<MemoryRecord>> {
-        let sql = "SELECT *, vector::similarity::cosine(embedding, $emb) AS score FROM memory_record WHERE kind = $kind AND status = 'active' AND embedding IS NOT NONE ORDER BY score DESC LIMIT 5;";
+        let sql = format!(
+            "SELECT *, vector::similarity::cosine(embedding, $emb) AS score FROM memory_record WHERE kind = $kind AND status = 'active' AND embedding IS NOT NONE AND array::len(embedding) = {} ORDER BY score DESC LIMIT 5;",
+            embedding.len()
+        );
         let mut res = self
             .db
-            .query(sql)
+            .query(&sql)
             .bind(("kind", kind.as_str().to_string()))
             .bind(("emb", embedding.to_vec()))
             .await

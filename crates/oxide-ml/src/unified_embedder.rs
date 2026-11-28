@@ -106,6 +106,10 @@ impl UnifiedEmbedder {
         &self.model_name
     }
 
+    pub fn name(&self) -> &str {
+        &self.model_name
+    }
+
     pub fn dimension(&self) -> usize {
         self.dimension
     }
