@@ -105,6 +105,8 @@ pub trait ProjectStore: Send + Sync {
     async fn upsert_procedural_skill(&self, skill: &oxide_core::ProceduralSkill) -> Result<()>;
     async fn list_procedural_skills(&self) -> Result<Vec<oxide_core::ProceduralSkill>>;
 
+    async fn ensure_vector_dimension(&self, dim: usize) -> Result<()>;
+
     async fn export_surql(&self) -> Result<String>;
     async fn import_surql(&self, content: &str) -> Result<()>;
 }
