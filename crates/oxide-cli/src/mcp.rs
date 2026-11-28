@@ -365,6 +365,40 @@ impl McpServer {
                                     "distill_git": { "type": "boolean", "description": "Distill recent git commits into agent decision/learning memories (default true)" }
                                 }
                             }
+                        },
+                        {
+                            "name": "oxide_discover_alien_architecture",
+                            "description": "Sample the Alien Space (arXiv:2603.01092) for coherent, non-obvious architectural upgrades and cross-crate patterns.",
+                            "inputSchema": {
+                                "type": "object",
+                                "properties": {
+                                    "beta": { "type": "number", "description": "Tradeoff between coherence (0.0) and cognitive distance/unavailability (1.0). Default 0.7" },
+                                    "top_k": { "type": "integer", "description": "Number of architectural hypotheses to sample (default 3)" }
+                                }
+                            }
+                        },
+                        {
+                            "name": "oxide_ast_diff",
+                            "description": "Compute token-lean AST semantic diff for a file comparing indexed interface vs working copy.",
+                            "inputSchema": {
+                                "type": "object",
+                                "properties": {
+                                    "file_path": { "type": "string", "description": "Relative file path (e.g. src/lib.rs)" }
+                                },
+                                "required": ["file_path"]
+                            }
+                        },
+                        {
+                            "name": "oxide_graph_diffusion",
+                            "description": "Run HippoRAG Personalized PageRank (PPR) graph diffusion to score multi-hop relevance from seed symbols.",
+                            "inputSchema": {
+                                "type": "object",
+                                "properties": {
+                                    "seeds": { "type": "array", "items": { "type": "string" }, "description": "Seed symbol names" },
+                                    "top_k": { "type": "integer", "description": "Max ranked nodes to return (default 10)" }
+                                },
+                                "required": ["seeds"]
+                            }
                         }
                     ]
                 })),
@@ -1371,6 +1405,62 @@ impl McpServer {
                 )
                 .await?;
                 Ok("Incremental update of project context and agent intelligence complete.".into())
+            }
+
+            "oxide_discover_alien_architecture" => {
+                let beta = args.get("beta").and_then(|v| v.as_f64()).unwrap_or(0.7) as f32;
+                let top_k = args.get("top_k").and_then(|v| v.as_u64()).unwrap_or(3) as usize;
+                let engine = oxide_core::alien::AlienEngine::new();
+                let proj_name = self.workspace_dir.file_name().and_then(|n| n.to_str()).unwrap_or("project");
+                let hypotheses = engine.sample_hypotheses(proj_name, beta, top_k);
+                let mut out = String::new();
+                out.push_str(&format!("# 🛸 Alien Architecture Discovery (beta={:.2})\n\n", beta));
+                for (i, h) in hypotheses.iter().enumerate() {
+                    out.push_str(&format!("## Candidate [{}/{}]: {}\n", i + 1, hypotheses.len(), h.title));
+                    out.push_str(&format!("- **Rationale**: {}\n", h.rationale));
+                    out.push_str(&format!("- **Fusion Score**: {:.3} (Coherence: {:.3}, Cognitive Distance: {:.3})\n\n", h.fusion_score, h.coherence_score, h.unavailability_score));
+                    out.push_str(&format!("{}\n\n---\n\n", h.adr_markdown));
+                }
+                Ok(out)
+            }
+
+            "oxide_ast_diff" => {
+                let st = store.ok_or_else(|| OxideError::Database("Store not initialized".into()))?;
+                let file_path = args.get("file_path").and_then(|v| v.as_str()).unwrap_or("");
+                let full = self.workspace_dir.join(file_path);
+                if !full.exists() {
+                    return Ok(format!("File not found: {}", file_path));
+                }
+                let content = std::fs::read_to_string(&full)?;
+                let lang = Language::from_path(&full).unwrap_or(Language::Rust);
+                let fid = oxide_core::FileId::from_relative_path(file_path);
+                let new_symbols = if let Some(ext) = oxide_parser::languages::get_extractor(lang) {
+                    ext.extract_symbols(&fid, &content)
+                } else {
+                    Vec::new()
+                };
+                let old_symbols = st.get_file_symbols(file_path).await.unwrap_or_default();
+                let report = oxide_parser::ast_diff::AstDiffEngine::diff_symbols(file_path, &old_symbols, &new_symbols);
+                Ok(report.summary_markdown)
+            }
+
+            "oxide_graph_diffusion" => {
+                let st = store.ok_or_else(|| OxideError::Database("Store not initialized".into()))?;
+                let seeds: Vec<String> = args
+                    .get("seeds")
+                    .and_then(|v| v.as_array())
+                    .map(|arr| arr.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect())
+                    .unwrap_or_default();
+                let top_k = args.get("top_k").and_then(|v| v.as_u64()).unwrap_or(10) as usize;
+                let ranked = GraphTraversalService::diffuse_graph(st, &seeds, top_k).await?;
+                let mut out = String::new();
+                out.push_str("# 🌊 HippoRAG Personalized PageRank Diffusion Results\n\n");
+                out.push_str(&format!("Seeds: `{}`\n\n", seeds.join(", ")));
+                out.push_str("| Rank | Symbol | Diffusion Relevance Score |\n|---|---|---|\n");
+                for (rank, (sym, score)) in ranked.iter().enumerate() {
+                    out.push_str(&format!("| #{} | `{}` | {:.4} |\n", rank + 1, sym, score));
+                }
+                Ok(out)
             }
 
             _ => Err(OxideError::Config(format!("Unknown tool: {}", tool_name))),
