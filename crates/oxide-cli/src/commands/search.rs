@@ -2,7 +2,7 @@ use oxide_core::OxideManifest;
 use oxide_core::budget::{BudgetCandidate, TokenBudgetPacker};
 use oxide_core::error::{OxideError, Result};
 use oxide_db::{GraphTraversalService, ProjectStore, SearchQuery, SurrealProjectStore};
-use oxide_ml::{UnifiedEmbedder, Embedder};
+use oxide_ml::{Embedder, UnifiedEmbedder};
 use std::path::Path;
 
 pub async fn handle_search(

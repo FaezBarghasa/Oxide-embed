@@ -57,9 +57,7 @@ impl CandleQwenEmbedder {
         };
 
         // qwen3::Model requests "model.embed_tokens.weight", etc., while safetensors stores "embed_tokens.weight".
-        let vb = vb.rename_f(|name: &str| {
-            name.strip_prefix("model.").unwrap_or(name).to_string()
-        });
+        let vb = vb.rename_f(|name: &str| name.strip_prefix("model.").unwrap_or(name).to_string());
 
         let model = Model::new(&config, vb)
             .map_err(|e| OxideError::Ml(format!("Failed to construct Qwen model: {e}")))?;
@@ -104,10 +102,7 @@ impl CandleQwenEmbedder {
         &self.device
     }
 
-    fn forward_micro_batch(
-        &self,
-        items: &[(usize, Vec<u32>)],
-    ) -> Result<Vec<Vec<f32>>> {
+    fn forward_micro_batch(&self, items: &[(usize, Vec<u32>)]) -> Result<Vec<Vec<f32>>> {
         let batch_size = items.len();
         let max_seq_len = items.iter().map(|(_, ids)| ids.len()).max().unwrap_or(1);
 
@@ -171,13 +166,12 @@ impl CandleQwenEmbedder {
             .map_err(|e| OxideError::Ml(e.to_string()))
     }
 
-    fn forward_with_oom_split(
-        &self,
-        items: &[(usize, Vec<u32>)],
-    ) -> Result<Vec<Vec<f32>>> {
+    fn forward_with_oom_split(&self, items: &[(usize, Vec<u32>)]) -> Result<Vec<Vec<f32>>> {
         match self.forward_micro_batch(items) {
             Ok(res) => Ok(res),
-            Err(err) if items.len() > 1 && err.to_string().to_lowercase().contains("out of memory") => {
+            Err(err)
+                if items.len() > 1 && err.to_string().to_lowercase().contains("out of memory") =>
+            {
                 let mid = items.len() / 2;
                 let mut left = self.forward_with_oom_split(&items[..mid])?;
                 let right = self.forward_with_oom_split(&items[mid..])?;
@@ -246,7 +240,7 @@ impl Embedder for CandleQwenEmbedder {
 
             let slice = &indexed[start..end];
             let embs = self.forward_with_oom_split(slice)?;
-            for ((orig_idx, _), emb) in slice.iter().zip(embs.into_iter()) {
+            for ((orig_idx, _), emb) in slice.iter().zip(embs) {
                 output[*orig_idx] = emb;
             }
             start = end;

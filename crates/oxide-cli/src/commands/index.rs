@@ -110,14 +110,9 @@ pub async fn handle_index(
     let total_import_edges = parsed.total_import_edges;
     let all_project_symbols = std::mem::take(&mut parsed.symbols);
 
-    let total_chunks = embed_and_store_chunks(
-        &mut parsed.chunks,
-        &embedder,
-        &manifest,
-        &store,
-        batch_size,
-    )
-    .await?;
+    let total_chunks =
+        embed_and_store_chunks(&mut parsed.chunks, &embedder, &manifest, &store, batch_size)
+            .await?;
 
     // 2. Second Pass: ECL Pipeline (Doc Section Extraction and Doc-to-Symbol Linking)
     let mut total_doc_sections = 0;

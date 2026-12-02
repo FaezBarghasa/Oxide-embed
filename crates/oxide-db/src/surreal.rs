@@ -208,8 +208,8 @@ impl MentalModelRow {
 impl ProjectStore for SurrealProjectStore {
     async fn open<P: AsRef<Path> + Send + Sync>(path: P) -> Result<Self> {
         let db_path = path.as_ref();
-        let config = surrealdb::opt::Config::new()
-            .datastore_option("experimental_upgrade_from_3x", "true");
+        let config =
+            surrealdb::opt::Config::new().datastore_option("experimental_upgrade_from_3x", "true");
         let db = Surreal::new::<SurrealKv>((db_path, config))
             .await
             .map_err(|e| OxideError::Database(e.to_string()))?;
@@ -354,7 +354,10 @@ impl ProjectStore for SurrealProjectStore {
                     .bind((format!("file_id_{idx}"), symbol.file_id.0.clone()))
                     .bind((format!("kind_{idx}"), symbol.kind.as_str()))
                     .bind((format!("name_{idx}"), symbol.name.clone()))
-                    .bind((format!("qualified_name_{idx}"), symbol.qualified_name.clone()))
+                    .bind((
+                        format!("qualified_name_{idx}"),
+                        symbol.qualified_name.clone(),
+                    ))
                     .bind((format!("start_line_{idx}"), symbol.start_line as i64))
                     .bind((format!("end_line_{idx}"), symbol.end_line as i64))
                     .bind((format!("signature_{idx}"), symbol.signature.clone()))

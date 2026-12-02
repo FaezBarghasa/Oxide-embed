@@ -1,9 +1,9 @@
 use crate::progress::ProgressBar;
+use oxide_core::FileRecord;
 use oxide_core::chunk::ChunkRecord;
 use oxide_core::error::{OxideError, Result};
 use oxide_core::manifest::OxideManifest;
 use oxide_core::symbol::{CallEdge, ImportEdge, SymbolRecord};
-use oxide_core::FileRecord;
 use oxide_db::{ProjectStore, SurrealProjectStore};
 use oxide_ml::{Embedder, UnifiedEmbedder};
 use oxide_parser::languages::get_extractor;
@@ -168,10 +168,7 @@ pub async fn embed_and_store_chunks(
 
     while offset < total {
         let end = (offset + batch_size).min(total);
-        let texts: Vec<String> = chunks[offset..end]
-            .iter()
-            .map(|c| c.text.clone())
-            .collect();
+        let texts: Vec<String> = chunks[offset..end].iter().map(|c| c.text.clone()).collect();
         let embeddings = embedder.embed_batch(&texts).await?;
 
         let new_dim = embedder.dimension();

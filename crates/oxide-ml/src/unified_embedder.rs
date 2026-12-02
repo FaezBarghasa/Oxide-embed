@@ -45,8 +45,14 @@ impl UnifiedEmbedder {
                 }
             }
             Err(gemma_err) => {
-                tracing::warn!("EmbeddingGemma-300M failed to load ({gemma_err}). Falling back to BGE-small / MockEmbedder");
-                if let Ok(embedder) = crate::candle_embedder::CandleBertEmbedder::load_default_with_device(device_pref) {
+                tracing::warn!(
+                    "EmbeddingGemma-300M failed to load ({gemma_err}). Falling back to BGE-small / MockEmbedder"
+                );
+                if let Ok(embedder) =
+                    crate::candle_embedder::CandleBertEmbedder::load_default_with_device(
+                        device_pref,
+                    )
+                {
                     let dimension = embedder.dimension();
                     UnifiedBackend {
                         embedder: Arc::new(embedder),
@@ -68,7 +74,9 @@ impl UnifiedEmbedder {
         let device = select_device(device_pref);
         #[cfg(feature = "small")]
         {
-            tracing::info!("Compile-time 'small' feature active: using lightweight Gemma / BGE-small embedder");
+            tracing::info!(
+                "Compile-time 'small' feature active: using lightweight Gemma / BGE-small embedder"
+            );
             let backend = Self::load_fallback_backend(device_pref);
             return Self {
                 backend: Arc::new(RwLock::new(backend)),
@@ -81,7 +89,9 @@ impl UnifiedEmbedder {
         let backend = match CandleQwenEmbedder::load_default_with_resolved_device(device.clone()) {
             Ok(embedder) => {
                 let dimension = embedder.dimension();
-                tracing::info!("Loaded primary high-accuracy Qwen3-Embedding-0.6B ({dimension}-dim)");
+                tracing::info!(
+                    "Loaded primary high-accuracy Qwen3-Embedding-0.6B ({dimension}-dim)"
+                );
                 UnifiedBackend {
                     embedder: Arc::new(embedder),
                     model_name: "qwen3-embedding-0.6b".to_string(),
@@ -89,7 +99,9 @@ impl UnifiedEmbedder {
                 }
             }
             Err(qwen_err) => {
-                tracing::warn!("Qwen3 embedder failed to load ({qwen_err}). Falling back to EmbeddingGemma-300M (ONNX Q4, 768-dim)");
+                tracing::warn!(
+                    "Qwen3 embedder failed to load ({qwen_err}). Falling back to EmbeddingGemma-300M (ONNX Q4, 768-dim)"
+                );
                 Self::load_fallback_backend(device_pref)
             }
         };

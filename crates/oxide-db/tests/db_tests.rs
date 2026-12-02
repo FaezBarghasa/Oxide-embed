@@ -319,6 +319,8 @@ async fn test_ensure_vector_dimension_migration_inner() {
     // Now change dimension to 1024
     let res = store.ensure_vector_dimension(1024).await;
     println!("ensure_vector_dimension(1024) result: {:?}", res);
-    assert!(res.is_ok(), "ensure_vector_dimension should succeed during dimension change");
+    assert!(
+        res.is_ok(),
+        "ensure_vector_dimension should succeed during dimension change"
+    );
 }
-

@@ -155,14 +155,9 @@ pub async fn handle_update(
     let total_import_edges = parsed.total_import_edges;
     let all_project_symbols = std::mem::take(&mut parsed.symbols);
 
-    let total_chunks = embed_and_store_chunks(
-        &mut parsed.chunks,
-        &embedder,
-        &manifest,
-        &store,
-        batch_size,
-    )
-    .await?;
+    let total_chunks =
+        embed_and_store_chunks(&mut parsed.chunks, &embedder, &manifest, &store, batch_size)
+            .await?;
 
     // Delta Documentation sections
     let mut doc_sections_count = 0;

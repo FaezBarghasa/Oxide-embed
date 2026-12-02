@@ -1,7 +1,7 @@
 use oxide_core::error::{OxideError, Result};
 use oxide_core::{OxideManifest, ReflectEngine, RrfCandidate};
 use oxide_db::{ProjectStore, SearchQuery, SurrealProjectStore};
-use oxide_ml::{UnifiedEmbedder, Embedder};
+use oxide_ml::{Embedder, UnifiedEmbedder};
 use std::path::Path;
 
 pub async fn handle_reflect(

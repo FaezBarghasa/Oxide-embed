@@ -1,7 +1,7 @@
 use oxide_core::error::{OxideError, Result};
 use oxide_core::{MentalModel, OxideManifest};
 use oxide_db::{ProjectStore, SurrealProjectStore};
-use oxide_ml::{UnifiedEmbedder, Embedder};
+use oxide_ml::{Embedder, UnifiedEmbedder};
 use std::path::Path;
 
 pub async fn handle_model_create(
