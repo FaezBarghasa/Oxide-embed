@@ -11,8 +11,13 @@ members = [
 [workspace.package]
 version = "0.7.0"
 edition = "2024"
-authors = ["Faez Barghasa"]
+authors = ["Faez Barghasa <faez.barghasa.org@gmail.com>"]
+description = "Offline-first AST context engine, STAIR Code-ToC retriever, and GraphRAG server"
 license = "MIT OR Apache-2.0"
+repository = "https://github.com/FaezBarghasa/Oxide-embed"
+readme = "README.md"
+keywords = ["ast", "rag", "graphrag", "context", "mcp"]
+categories = ["development-tools", "command-line-utilities"]
 
 [workspace.dependencies]
 # Internal crates
