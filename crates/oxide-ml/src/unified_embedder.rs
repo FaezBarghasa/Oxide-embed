@@ -6,7 +6,7 @@ use crate::qwen_embedder::CandleQwenEmbedder;
 use async_trait::async_trait;
 use candle_core::Device;
 use oxide_core::error::Result;
-use std::sync::Arc;
+use std::sync::{Arc, RwLock};
 
 pub enum ModelSelection {
     Qwen3,
@@ -14,12 +14,17 @@ pub enum ModelSelection {
     SmallBge,
 }
 
-#[derive(Clone)]
-pub struct UnifiedEmbedder {
-    inner: Arc<dyn Embedder>,
+struct UnifiedBackend {
+    embedder: Arc<dyn Embedder>,
     model_name: String,
     dimension: usize,
+}
+
+#[derive(Clone)]
+pub struct UnifiedEmbedder {
+    backend: Arc<RwLock<UnifiedBackend>>,
     device: Device,
+    device_pref: String,
 }
 
 impl UnifiedEmbedder {
@@ -27,74 +32,71 @@ impl UnifiedEmbedder {
         Self::new_offline_with_device("auto")
     }
 
+    fn load_fallback_backend(device_pref: &str) -> UnifiedBackend {
+        match OnnxGemmaEmbedder::load_default_with_device(device_pref) {
+            Ok(embedder) => {
+                let dimension = embedder.dimension();
+                tracing::info!("Loaded fallback EmbeddingGemma-300M ({dimension}-dim)");
+                UnifiedBackend {
+                    embedder: Arc::new(embedder),
+                    model_name: "embeddinggemma-300m".to_string(),
+                    dimension,
+                }
+            }
+            Err(gemma_err) => {
+                tracing::warn!("EmbeddingGemma-300M failed to load ({gemma_err}). Falling back to BGE-small / MockEmbedder");
+                if let Ok(embedder) = crate::candle_embedder::CandleBertEmbedder::load_default_with_device(device_pref) {
+                    let dimension = embedder.dimension();
+                    UnifiedBackend {
+                        embedder: Arc::new(embedder),
+                        model_name: "bge-small-en-v1.5".to_string(),
+                        dimension,
+                    }
+                } else {
+                    UnifiedBackend {
+                        embedder: Arc::new(MockEmbedder::new(1024)),
+                        model_name: "mock-fallback".to_string(),
+                        dimension: 1024,
+                    }
+                }
+            }
+        }
+    }
+
     pub fn new_offline_with_device(device_pref: &str) -> Self {
         let device = select_device(device_pref);
         #[cfg(feature = "small")]
         {
-            tracing::info!("Compile-time 'small' feature active: using lightweight BGE-small / Gemma embedder");
-            if let Ok(embedder) = OnnxGemmaEmbedder::load_default_with_device(device_pref) {
-                return Self {
-                    model_name: "embeddinggemma-300m".to_string(),
-                    dimension: embedder.dimension(),
-                    inner: Arc::new(embedder),
-                    device,
-                };
-            }
-            if let Ok(embedder) = crate::candle_embedder::CandleBertEmbedder::load_default_with_device(device_pref) {
-                return Self {
-                    model_name: "bge-small-en-v1.5".to_string(),
-                    dimension: embedder.dimension(),
-                    inner: Arc::new(embedder),
-                    device,
-                };
-            }
+            tracing::info!("Compile-time 'small' feature active: using lightweight Gemma / BGE-small embedder");
+            let backend = Self::load_fallback_backend(device_pref);
+            return Self {
+                backend: Arc::new(RwLock::new(backend)),
+                device,
+                device_pref: device_pref.to_string(),
+            };
         }
 
         // 1. Try Qwen3-0.6B primary high-accuracy model (1024-dim)
-        match CandleQwenEmbedder::load_default_with_device(device_pref) {
+        let backend = match CandleQwenEmbedder::load_default_with_resolved_device(device.clone()) {
             Ok(embedder) => {
-                tracing::info!("Loaded primary high-accuracy Qwen3-Embedding-0.6B (1024-dim)");
-                Self {
+                let dimension = embedder.dimension();
+                tracing::info!("Loaded primary high-accuracy Qwen3-Embedding-0.6B ({dimension}-dim)");
+                UnifiedBackend {
+                    embedder: Arc::new(embedder),
                     model_name: "qwen3-embedding-0.6b".to_string(),
-                    dimension: embedder.dimension(),
-                    inner: Arc::new(embedder),
-                    device,
+                    dimension,
                 }
             }
             Err(qwen_err) => {
                 tracing::warn!("Qwen3 embedder failed to load ({qwen_err}). Falling back to EmbeddingGemma-300M (ONNX Q4, 768-dim)");
-                // 2. Fall back to EmbeddingGemma-300M (208 MB ONNX Q4)
-                match OnnxGemmaEmbedder::load_default_with_device(device_pref) {
-                    Ok(embedder) => {
-                        tracing::info!("Loaded fallback EmbeddingGemma-300M (768-dim)");
-                        Self {
-                            model_name: "embeddinggemma-300m".to_string(),
-                            dimension: embedder.dimension(),
-                            inner: Arc::new(embedder),
-                            device,
-                        }
-                    }
-                    Err(gemma_err) => {
-                        tracing::warn!("EmbeddingGemma-300M failed to load ({gemma_err}). Falling back to BGE-small / MockEmbedder");
-                        // 3. Fall back to BGE-small
-                        if let Ok(embedder) = crate::candle_embedder::CandleBertEmbedder::load_default_with_device(device_pref) {
-                            Self {
-                                model_name: "bge-small-en-v1.5".to_string(),
-                                dimension: embedder.dimension(),
-                                inner: Arc::new(embedder),
-                                device,
-                            }
-                        } else {
-                            Self {
-                                model_name: "mock-fallback".to_string(),
-                                dimension: 1024,
-                                inner: Arc::new(MockEmbedder::new(1024)),
-                                device,
-                            }
-                        }
-                    }
-                }
+                Self::load_fallback_backend(device_pref)
             }
+        };
+
+        Self {
+            backend: Arc::new(RwLock::new(backend)),
+            device,
+            device_pref: device_pref.to_string(),
         }
     }
 
@@ -102,30 +104,62 @@ impl UnifiedEmbedder {
         &self.device
     }
 
-    pub fn model_name(&self) -> &str {
-        &self.model_name
+    pub fn model_name(&self) -> String {
+        self.backend
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .model_name
+            .clone()
     }
 
-    pub fn name(&self) -> &str {
-        &self.model_name
+    pub fn name(&self) -> String {
+        self.model_name()
     }
 
     pub fn dimension(&self) -> usize {
-        self.dimension
+        self.backend
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .dimension
     }
 }
 
 #[async_trait]
 impl Embedder for UnifiedEmbedder {
     async fn embed(&self, text: &str) -> Result<Vec<f32>> {
-        self.inner.embed(text).await
+        let mut res = self.embed_batch(&[text.to_string()]).await?;
+        res.pop()
+            .ok_or_else(|| oxide_core::error::OxideError::Ml("Empty embedding result".into()))
     }
 
     async fn embed_batch(&self, texts: &[String]) -> Result<Vec<Vec<f32>>> {
-        self.inner.embed_batch(texts).await
+        let (embedder, model_name) = {
+            let guard = self.backend.read().unwrap_or_else(|e| e.into_inner());
+            (Arc::clone(&guard.embedder), guard.model_name.clone())
+        };
+
+        match embedder.embed_batch(texts).await {
+            Ok(res) => Ok(res),
+            Err(err)
+                if model_name == "qwen3-embedding-0.6b"
+                    && err.to_string().to_lowercase().contains("out of memory") =>
+            {
+                tracing::warn!(
+                    "Qwen3 runtime CUDA/memory error ({err}); switching to EmbeddingGemma-300M fallback"
+                );
+                let fallback = Self::load_fallback_backend(&self.device_pref);
+                let fallback_embedder = Arc::clone(&fallback.embedder);
+                {
+                    let mut guard = self.backend.write().unwrap_or_else(|e| e.into_inner());
+                    *guard = fallback;
+                }
+                fallback_embedder.embed_batch(texts).await
+            }
+            Err(err) => Err(err),
+        }
     }
 
     fn dimension(&self) -> usize {
-        self.dimension
+        self.dimension()
     }
 }

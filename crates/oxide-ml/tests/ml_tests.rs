@@ -103,6 +103,23 @@ async fn test_candle_qwen_embedder() {
 
         let sim_diff = cosine_similarity(&emb1, &emb3);
         assert!(sim_diff < 0.99);
+
+        // Verify batched inference with mixed lengths (no CUDA OOM, preserves order)
+        let mut batch_texts = Vec::with_capacity(40);
+        for i in 0..40 {
+            if i % 10 == 0 {
+                batch_texts.push(format!("pub fn long_fn_{i}() {{ {} }}", "let x = 1; ".repeat(120)));
+            } else {
+                batch_texts.push(format!("fn short_fn_{i}() -> usize {{ {i} }}"));
+            }
+        }
+        let batch_embs = embedder.embed_batch(&batch_texts).await.expect("qwen batch embed");
+        assert_eq!(batch_embs.len(), 40);
+        for (idx, emb) in batch_embs.iter().enumerate() {
+            assert_eq!(emb.len(), 1024);
+            let n: f32 = emb.iter().map(|x| x * x).sum::<f32>().sqrt();
+            assert!((n - 1.0).abs() < 1e-3, "chunk {idx} norm={n}, first4={:?}", &emb[..4]);
+        }
     }
 }
 

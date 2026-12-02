@@ -743,7 +743,8 @@ impl ProjectStore for SurrealProjectStore {
 
     async fn search(&self, query: &SearchQuery) -> Result<Vec<SearchHit>> {
         let (sql, bind_emb) = if let Some(ref q_emb) = query.embedding {
-            let s = r#"
+            let s = format!(
+                r#"
                 SELECT 
                     (SELECT VALUE relative_path FROM file WHERE id = type::record('file', chunk.file_id))[0] AS file_path,
                     (SELECT VALUE name FROM symbol WHERE id = type::record('symbol', chunk.symbol_id))[0] AS symbol_name,
@@ -754,10 +755,12 @@ impl ProjectStore for SurrealProjectStore {
                     embedding,
                     vector::similarity::cosine(embedding, $emb) AS vec_score
                 FROM chunk
-                WHERE embedding IS NOT NONE
+                WHERE embedding IS NOT NONE AND array::len(embedding) = {}
                 ORDER BY vec_score DESC
                 LIMIT $limit;
-            "#;
+            "#,
+                q_emb.len()
+            );
             (s, Some(q_emb.clone()))
         } else {
             let s = r#"
@@ -772,7 +775,8 @@ impl ProjectStore for SurrealProjectStore {
                     0.0f AS vec_score
                 FROM chunk
                 LIMIT $limit;
-            "#;
+            "#
+            .to_string();
             (s, None)
         };
 
@@ -1124,10 +1128,13 @@ impl ProjectStore for SurrealProjectStore {
         query_emb: &[f32],
         limit: usize,
     ) -> Result<Vec<oxide_core::MentalModel>> {
-        let sql = "SELECT *, vector::similarity::cosine(embedding, $emb) AS score FROM mental_model WHERE embedding IS NOT NONE ORDER BY score DESC LIMIT $limit;";
+        let sql = format!(
+            "SELECT *, vector::similarity::cosine(embedding, $emb) AS score FROM mental_model WHERE embedding IS NOT NONE AND array::len(embedding) = {} ORDER BY score DESC LIMIT $limit;",
+            query_emb.len()
+        );
         let mut res = self
             .db
-            .query(sql)
+            .query(&sql)
             .bind(("emb", query_emb.to_vec()))
             .bind(("limit", limit as i64))
             .await
@@ -1341,16 +1348,19 @@ impl ProjectStore for SurrealProjectStore {
         query_emb: &[f32],
         limit: usize,
     ) -> Result<Vec<oxide_core::CrateCatalogEntry>> {
-        let sql = r#"
+        let sql = format!(
+            r#"
             SELECT *, vector::similarity::cosine(embedding, $emb) AS score
             FROM crate_catalog
-            WHERE embedding IS NOT NONE
+            WHERE embedding IS NOT NONE AND array::len(embedding) = {}
             ORDER BY score DESC
             LIMIT $limit;
-        "#;
+        "#,
+            query_emb.len()
+        );
         let mut res = self
             .db
-            .query(sql)
+            .query(&sql)
             .bind(("emb", query_emb.to_vec()))
             .bind(("limit", limit as i64))
             .await
