@@ -129,8 +129,7 @@ impl PprGraphEngine {
             let mut next_p = vec![0.0f32; n];
 
             // Propagate along out edges
-            for i in 0..n {
-                let p_i = p[i];
+            for (i, &p_i) in p.iter().enumerate().take(n) {
                 if p_i <= 0.0 {
                     continue;
                 }

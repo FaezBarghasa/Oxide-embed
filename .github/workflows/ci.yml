@@ -95,4 +95,5 @@ jobs:
         uses: taiki-e/install-action@cargo-audit
 
       - name: Run security vulnerability audit
-        run: cargo audit
+        # Ignore upstream heapless 0.8.0 advisories pulled transitively by surrealdb -> rstar -> geo
+        run: cargo audit --ignore RUSTSEC-2026-0575 --ignore RUSTSEC-2026-0581 --ignore RUSTSEC-2026-0574

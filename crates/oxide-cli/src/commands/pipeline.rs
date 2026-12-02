@@ -52,13 +52,14 @@ pub async fn parse_and_store_files(
                 .clamp(1, 16)
                 .min(owned_inputs.len());
             let next_idx = AtomicUsize::new(0);
-            let mut per_worker: Vec<(
-                Vec<FileRecord>,
-                Vec<SymbolRecord>,
-                Vec<CallEdge>,
-                Vec<ImportEdge>,
-                Vec<ChunkRecord>,
-            )> = Vec::with_capacity(workers);
+            struct WorkerOutput {
+                files: Vec<FileRecord>,
+                symbols: Vec<SymbolRecord>,
+                calls: Vec<CallEdge>,
+                imports: Vec<ImportEdge>,
+                chunks: Vec<ChunkRecord>,
+            }
+            let mut per_worker: Vec<WorkerOutput> = Vec::with_capacity(workers);
 
             std::thread::scope(|s| {
                 let mut handles = Vec::with_capacity(workers);
@@ -95,7 +96,13 @@ pub async fn parse_and_store_files(
                             ch_out.extend(chunks);
                             f_out.push(file_record.clone());
                         }
-                        (f_out, s_out, c_out, i_out, ch_out)
+                        WorkerOutput {
+                            files: f_out,
+                            symbols: s_out,
+                            calls: c_out,
+                            imports: i_out,
+                            chunks: ch_out,
+                        }
                     }));
                 }
 
@@ -111,12 +118,12 @@ pub async fn parse_and_store_files(
             let mut calls_acc = Vec::new();
             let mut imports_acc = Vec::new();
             let mut chunks_acc = Vec::new();
-            for (f, s, c, i, ch) in per_worker {
-                files_acc.extend(f);
-                syms_acc.extend(s);
-                calls_acc.extend(c);
-                imports_acc.extend(i);
-                chunks_acc.extend(ch);
+            for w in per_worker {
+                files_acc.extend(w.files);
+                syms_acc.extend(w.symbols);
+                calls_acc.extend(w.calls);
+                imports_acc.extend(w.imports);
+                chunks_acc.extend(w.chunks);
             }
             (files_acc, syms_acc, calls_acc, imports_acc, chunks_acc)
         })

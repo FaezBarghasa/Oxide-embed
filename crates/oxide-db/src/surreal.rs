@@ -736,7 +736,7 @@ impl ProjectStore for SurrealProjectStore {
                 .collect();
             conditions.push(format!("({})", tag_conds.join(" OR ")));
         }
-        if let Some(ref emb) = query_emb {
+        if let Some(emb) = query_emb {
             conditions.push("embedding IS NOT NONE".to_string());
             conditions.push(format!("array::len(embedding) = {}", emb.len()));
         }
