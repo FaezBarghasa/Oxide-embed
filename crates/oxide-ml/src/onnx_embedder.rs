@@ -258,7 +258,7 @@ impl Embedder for OnnxGemmaEmbedder {
         let shape = [batch_size, max_len];
         let input_ids_array = Array2::from_shape_vec(shape, token_ids)
             .map_err(|e| OxideError::Ml(format!("Shape error for input_ids: {e}")))?;
-        let mask_array = Array2::from_shape_vec(shape, attention_mask)
+        let mask_array = Array2::from_shape_vec(shape, attention_mask.clone())
             .map_err(|e| OxideError::Ml(format!("Shape error for attention_mask: {e}")))?;
 
         let input_ids_tensor = Tensor::from_array(input_ids_array)
@@ -297,9 +297,14 @@ impl Embedder for OnnxGemmaEmbedder {
         };
 
         let mut results = Vec::with_capacity(batch_size);
-        for (b, &num_tokens) in seq_lens.iter().enumerate() {
+        for b in 0..batch_size {
             let mut pooled = vec![0.0f32; hidden_dim];
-            for t in 0..num_tokens {
+            let mut valid_tokens = 0usize;
+            for t in 0..max_len {
+                if attention_mask[b * max_len + t] == 0 {
+                    continue;
+                }
+                valid_tokens += 1;
                 let base = (b * max_len + t) * hidden_dim;
                 for (h, slot) in pooled.iter_mut().enumerate().take(hidden_dim) {
                     if let Some(&val) = data.get(base + h) {
@@ -307,7 +312,7 @@ impl Embedder for OnnxGemmaEmbedder {
                     }
                 }
             }
-            let denom = num_tokens.max(1) as f32;
+            let denom = valid_tokens.max(1) as f32;
             for slot in &mut pooled {
                 *slot /= denom;
             }

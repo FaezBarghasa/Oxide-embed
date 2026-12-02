@@ -1,10 +1,10 @@
+use crate::commands::pipeline::{embed_and_store_chunks, parse_and_store_files};
 use oxide_core::error::{OxideError, Result};
 use oxide_core::{OxideConfig, OxideManifest};
 use oxide_db::{ProjectStore, SurrealProjectStore};
 use oxide_ml::device::{device_name, optimal_batch_size};
-use oxide_ml::{UnifiedEmbedder, Embedder};
-use oxide_parser::languages::get_extractor;
-use oxide_parser::{AnatomyScanner, Chunker, DocLinker, Language, ProjectWalker};
+use oxide_ml::{Embedder, UnifiedEmbedder};
+use oxide_parser::{AnatomyScanner, DocLinker, ProjectWalker};
 use std::path::Path;
 use std::time::Instant;
 
@@ -92,86 +92,36 @@ pub async fn handle_index(
         }
     }
 
-    let chunker = Chunker::new(config.index.chunk_max_tokens);
+    let active_files: Vec<(&oxide_core::FileRecord, &String)> = files
+        .iter()
+        .filter(|(file_record, _)| {
+            force
+                || !existing_hashes
+                    .get(&file_record.id.0)
+                    .is_some_and(|prev_hash| file_record.content_hash.as_ref() == Some(prev_hash))
+        })
+        .map(|(f, c)| (f, c))
+        .collect();
 
-    let mut total_symbols = 0;
-    let mut total_chunks = 0;
-    let mut total_call_edges = 0;
-    let mut total_import_edges = 0;
-    let mut total_doc_sections = 0;
-    let mut total_doc_references = 0;
-    let mut all_project_symbols = Vec::new();
-    let mut all_chunks = Vec::new();
+    let mut parsed =
+        parse_and_store_files(&active_files, config.index.chunk_max_tokens, &store, true).await?;
+    let total_symbols = parsed.total_symbols;
+    let total_call_edges = parsed.total_call_edges;
+    let total_import_edges = parsed.total_import_edges;
+    let all_project_symbols = std::mem::take(&mut parsed.symbols);
 
-    // 1. First Pass: Files, Symbols, Chunks extraction, Call Graph, and Imports
-    for (file_record, content) in &files {
-        if !force
-            && let Some(prev_hash) = existing_hashes.get(&file_record.id.0)
-            && file_record.content_hash.as_ref() == Some(prev_hash)
-        {
-            // File unchanged; skip re-indexing
-            continue;
-        }
-
-        store.upsert_file(file_record).await?;
-        let _ = store
-            .mark_mental_models_stale_for_files(std::slice::from_ref(&file_record.relative_path))
-            .await;
-
-        let lang = Language::from_path(&file_record.relative_path);
-        let (symbols, call_edges, import_edges) = if let Some(extractor) = get_extractor(lang) {
-            let syms = extractor.extract_symbols(&file_record.id, content);
-            let calls = extractor.extract_call_edges(&file_record.id, content, &syms);
-            let imports = extractor.extract_import_edges(&file_record.id, content);
-            (syms, calls, imports)
-        } else {
-            (Vec::new(), Vec::new(), Vec::new())
-        };
-
-        for sym in &symbols {
-            store.upsert_symbol(sym).await?;
-            all_project_symbols.push(sym.clone());
-        }
-        total_symbols += symbols.len();
-
-        for call in &call_edges {
-            let _ = store.upsert_call_edge(call).await;
-            total_call_edges += 1;
-        }
-
-        for import in &import_edges {
-            let _ = store.upsert_import_edge(import).await;
-            total_import_edges += 1;
-        }
-
-        let chunks = chunker.chunk_file(&file_record.id, content, &symbols);
-        all_chunks.extend(chunks);
-    }
-
-    // High-performance batched embedding & storage
-    let chunks_count = all_chunks.len();
-    if chunks_count > 0 {
-        println!(
-            "Embedding and storing {} chunks in batches of {}...",
-            chunks_count, batch_size
-        );
-        for chunk_batch in all_chunks.chunks_mut(batch_size) {
-            let texts: Vec<String> = chunk_batch.iter().map(|c| c.text.clone()).collect();
-            let embeddings = embedder.embed_batch(&texts).await?;
-
-            for (chunk, emb) in chunk_batch.iter_mut().zip(embeddings) {
-                chunk.embedding = Some(emb);
-                chunk.embedding_model = Some(manifest.embedding.model.clone());
-                chunk.embedding_dim = Some(embedder.dimension());
-                chunk.vector_set_id = Some(manifest.embedding.vector_set_id.clone());
-            }
-
-            store.upsert_chunks_batch(chunk_batch).await?;
-            total_chunks += chunk_batch.len();
-        }
-    }
+    let total_chunks = embed_and_store_chunks(
+        &mut parsed.chunks,
+        &embedder,
+        &manifest,
+        &store,
+        batch_size,
+    )
+    .await?;
 
     // 2. Second Pass: ECL Pipeline (Doc Section Extraction and Doc-to-Symbol Linking)
+    let mut total_doc_sections = 0;
+    let mut total_doc_references = 0;
     println!("Extracting documentation sections and linking to knowledge graph...");
     let mut all_sections = Vec::new();
     let mut all_doc_refs = Vec::new();

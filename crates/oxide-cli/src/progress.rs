@@ -33,10 +33,6 @@ impl ProgressBar {
         }
     }
 
-    pub fn inc(&mut self, delta: usize) {
-        self.set(self.current + delta);
-    }
-
     pub fn finish(&mut self) {
         self.current = self.total;
         self.draw(true);

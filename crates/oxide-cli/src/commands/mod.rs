@@ -18,6 +18,7 @@ pub mod install_hook;
 pub mod memify;
 pub mod mental_model;
 pub mod outline;
+pub mod pipeline;
 pub mod read;
 pub mod recall;
 pub mod reflect;
