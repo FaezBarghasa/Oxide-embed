@@ -43,7 +43,9 @@ jobs:
         uses: Swatinem/rust-cache@v2
 
       - name: Build release binary
-        run: cargo build --release --target ${{ matrix.target }} -p oxide-cli --features "tui"
+        run: |
+          mkdir -p target/${{ matrix.target }}/release/examples target/${{ matrix.target }}/release/deps
+          cargo build --release --target ${{ matrix.target }} -p oxide-cli --features "tui"
 
       - name: Package Linux artifact
         if: matrix.os == 'ubuntu-latest'
