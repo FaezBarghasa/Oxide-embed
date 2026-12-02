@@ -21,6 +21,7 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 #[cfg(unix)]
 use tokio::net::{UnixListener, UnixStream};
 
+#[cfg_attr(not(unix), allow(dead_code))]
 #[derive(Debug, Serialize, Deserialize)]
 pub struct UdsRequest {
     pub id: u64,
@@ -29,6 +30,7 @@ pub struct UdsRequest {
     pub params: Value,
 }
 
+#[cfg_attr(not(unix), allow(dead_code))]
 #[derive(Debug, Serialize, Deserialize)]
 pub struct UdsResponse {
     pub id: u64,
@@ -158,6 +160,7 @@ impl UdsServer {
         Ok(())
     }
 
+    #[cfg(unix)]
     async fn dispatch_method(
         req: &UdsRequest,
         _workspace_dir: &Path,
