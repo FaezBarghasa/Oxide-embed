@@ -225,7 +225,7 @@ impl Embedder for CandleQwenEmbedder {
         indexed.sort_unstable_by_key(|(_, ids)| ids.len());
 
         let (max_batch_tokens, max_micro_batch) = match self.device {
-            Device::Cuda(_) | Device::Metal(_) => (4096usize, 16usize),
+            Device::Cuda(_) | Device::Metal(_) => (6144usize, 24usize),
             Device::Cpu => (2048usize, 8usize),
         };
 

@@ -46,7 +46,7 @@ impl OnnxGemmaEmbedder {
 
         let _pref = device_pref.trim().to_lowercase();
         #[cfg(feature = "cuda")]
-        if _pref.starts_with("cuda") {
+        if _pref == "auto" || _pref.starts_with("cuda") || _pref == "gpu" {
             match builder.with_execution_providers([ort::ep::CUDA::default().build()]) {
                 Ok(b) => builder = b,
                 Err(err) => {

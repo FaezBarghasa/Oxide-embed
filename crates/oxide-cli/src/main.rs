@@ -1,6 +1,7 @@
 mod cli;
 mod commands;
 mod mcp;
+mod progress;
 #[cfg(feature = "tui")]
 mod tui;
 mod uds_server;

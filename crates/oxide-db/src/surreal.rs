@@ -252,6 +252,38 @@ impl ProjectStore for SurrealProjectStore {
         Ok(())
     }
 
+    async fn upsert_files_batch(&self, files: &[FileRecord]) -> Result<()> {
+        for batch in files.chunks(50) {
+            let mut query_str = String::from("BEGIN TRANSACTION;\n");
+            for idx in 0..batch.len() {
+                query_str.push_str(&format!(
+                    "UPSERT type::record('file', $id_{idx}) SET
+                        project_id = $project_id_{idx},
+                        relative_path = $relative_path_{idx},
+                        language = $language_{idx},
+                        content_hash = $content_hash_{idx},
+                        size_bytes = $size_bytes_{idx},
+                        last_indexed_at = time::now();\n"
+                ));
+            }
+            query_str.push_str("COMMIT TRANSACTION;");
+            let mut query = self.db.query(query_str);
+            for (idx, file) in batch.iter().enumerate() {
+                query = query
+                    .bind((format!("id_{idx}"), file.id.0.clone()))
+                    .bind((format!("project_id_{idx}"), file.project_id.0.to_string()))
+                    .bind((format!("relative_path_{idx}"), file.relative_path.clone()))
+                    .bind((format!("language_{idx}"), file.language.clone()))
+                    .bind((format!("content_hash_{idx}"), file.content_hash.clone()))
+                    .bind((format!("size_bytes_{idx}"), file.size_bytes as i64));
+            }
+            query
+                .await
+                .map_err(|e| OxideError::Database(e.to_string()))?;
+        }
+        Ok(())
+    }
+
     async fn upsert_symbol(&self, symbol: &SymbolRecord) -> Result<()> {
         let id_str = symbol.id.0.clone();
         let sql = r#"
@@ -290,6 +322,56 @@ impl ProjectStore for SurrealProjectStore {
             .await
             .map_err(|e| OxideError::Database(e.to_string()))?;
 
+        Ok(())
+    }
+
+    async fn upsert_symbols_batch(&self, symbols: &[SymbolRecord]) -> Result<()> {
+        for batch in symbols.chunks(50) {
+            let mut query_str = String::from("BEGIN TRANSACTION;\n");
+            for idx in 0..batch.len() {
+                query_str.push_str(&format!(
+                    "UPSERT type::record('symbol', $id_{idx}) SET
+                        file_id = $file_id_{idx},
+                        kind = $kind_{idx},
+                        name = $name_{idx},
+                        qualified_name = $qualified_name_{idx},
+                        start_line = $start_line_{idx},
+                        end_line = $end_line_{idx},
+                        signature = $signature_{idx},
+                        doc = $doc_{idx},
+                        fingerprint = $fingerprint_{idx},
+                        is_macro_node = $is_macro_node_{idx},
+                        parent_id = $parent_id_{idx},
+                        breadcrumbs = $breadcrumbs_{idx},
+                        summary = $summary_{idx};\n"
+                ));
+            }
+            query_str.push_str("COMMIT TRANSACTION;");
+            let mut query = self.db.query(query_str);
+            for (idx, symbol) in batch.iter().enumerate() {
+                query = query
+                    .bind((format!("id_{idx}"), symbol.id.0.clone()))
+                    .bind((format!("file_id_{idx}"), symbol.file_id.0.clone()))
+                    .bind((format!("kind_{idx}"), symbol.kind.as_str()))
+                    .bind((format!("name_{idx}"), symbol.name.clone()))
+                    .bind((format!("qualified_name_{idx}"), symbol.qualified_name.clone()))
+                    .bind((format!("start_line_{idx}"), symbol.start_line as i64))
+                    .bind((format!("end_line_{idx}"), symbol.end_line as i64))
+                    .bind((format!("signature_{idx}"), symbol.signature.clone()))
+                    .bind((format!("doc_{idx}"), symbol.doc.clone()))
+                    .bind((format!("fingerprint_{idx}"), symbol.fingerprint.clone()))
+                    .bind((format!("is_macro_node_{idx}"), symbol.is_macro_node))
+                    .bind((
+                        format!("parent_id_{idx}"),
+                        symbol.parent_id.as_ref().map(|p| p.0.clone()),
+                    ))
+                    .bind((format!("breadcrumbs_{idx}"), symbol.breadcrumbs.clone()))
+                    .bind((format!("summary_{idx}"), symbol.summary.clone()));
+            }
+            query
+                .await
+                .map_err(|e| OxideError::Database(e.to_string()))?;
+        }
         Ok(())
     }
 
@@ -472,6 +554,37 @@ impl ProjectStore for SurrealProjectStore {
         Ok(())
     }
 
+    async fn upsert_call_edges_batch(&self, edges: &[oxide_core::CallEdge]) -> Result<()> {
+        for batch in edges.chunks(50) {
+            let mut query_str = String::from("BEGIN TRANSACTION;\n");
+            for idx in 0..batch.len() {
+                query_str.push_str(&format!(
+                    "UPSERT type::record('calls', $id_{idx}) SET
+                        in = type::record('symbol', $caller_id_{idx}),
+                        out = type::record('symbol', $callee_name_{idx}),
+                        caller_id = $caller_id_{idx},
+                        caller_name = (SELECT VALUE name FROM type::record('symbol', $caller_id_{idx}))[0] ?? $caller_id_{idx},
+                        callee_name = $callee_name_{idx},
+                        line = $line_{idx},
+                        weight = 1.0,
+                        valid_from = time::now();\n"
+                ));
+            }
+            query_str.push_str("COMMIT TRANSACTION;");
+            let mut query = self.db.query(query_str);
+            for (idx, edge) in batch.iter().enumerate() {
+                let edge_id = format!("{}_{}", edge.caller_symbol_id.0, edge.callee_name);
+                query = query
+                    .bind((format!("id_{idx}"), edge_id))
+                    .bind((format!("caller_id_{idx}"), edge.caller_symbol_id.0.clone()))
+                    .bind((format!("callee_name_{idx}"), edge.callee_name.clone()))
+                    .bind((format!("line_{idx}"), edge.line as i64));
+            }
+            let _ = query.await;
+        }
+        Ok(())
+    }
+
     async fn upsert_import_edge(&self, edge: &oxide_core::ImportEdge) -> Result<()> {
         let sql = r#"
             UPSERT type::record('imports', $id) SET
@@ -489,6 +602,36 @@ impl ProjectStore for SurrealProjectStore {
             .bind(("imported_symbols", edge.imported_symbols.clone()))
             .await
             .map_err(|e| OxideError::Database(e.to_string()))?;
+        Ok(())
+    }
+
+    async fn upsert_import_edges_batch(&self, edges: &[oxide_core::ImportEdge]) -> Result<()> {
+        for batch in edges.chunks(50) {
+            let mut query_str = String::from("BEGIN TRANSACTION;\n");
+            for idx in 0..batch.len() {
+                query_str.push_str(&format!(
+                    "UPSERT type::record('imports', $id_{idx}) SET
+                        in = type::record('file', $file_id_{idx}),
+                        imported_path = $imported_path_{idx},
+                        imported_symbols = $imported_symbols_{idx},
+                        weight = 1.0;\n"
+                ));
+            }
+            query_str.push_str("COMMIT TRANSACTION;");
+            let mut query = self.db.query(query_str);
+            for (idx, edge) in batch.iter().enumerate() {
+                let edge_id = format!("{}:{}", edge.file_id.0, edge.imported_path);
+                query = query
+                    .bind((format!("id_{idx}"), edge_id))
+                    .bind((format!("file_id_{idx}"), edge.file_id.0.clone()))
+                    .bind((format!("imported_path_{idx}"), edge.imported_path.clone()))
+                    .bind((
+                        format!("imported_symbols_{idx}"),
+                        edge.imported_symbols.clone(),
+                    ));
+            }
+            let _ = query.await;
+        }
         Ok(())
     }
 

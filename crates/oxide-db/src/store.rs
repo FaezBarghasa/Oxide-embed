@@ -33,13 +33,17 @@ pub trait ProjectStore: Send + Sync {
         Self: Sized;
 
     async fn upsert_file(&self, file: &FileRecord) -> Result<()>;
+    async fn upsert_files_batch(&self, files: &[FileRecord]) -> Result<()>;
     async fn upsert_symbol(&self, symbol: &SymbolRecord) -> Result<()>;
+    async fn upsert_symbols_batch(&self, symbols: &[SymbolRecord]) -> Result<()>;
     async fn upsert_chunk(&self, chunk: &ChunkRecord) -> Result<()>;
     async fn upsert_chunks_batch(&self, chunks: &[ChunkRecord]) -> Result<()>;
     async fn upsert_doc_section(&self, section: &oxide_core::DocSection) -> Result<()>;
     async fn upsert_doc_reference(&self, edge: &oxide_core::DocReferenceEdge) -> Result<()>;
     async fn upsert_call_edge(&self, edge: &oxide_core::CallEdge) -> Result<()>;
+    async fn upsert_call_edges_batch(&self, edges: &[oxide_core::CallEdge]) -> Result<()>;
     async fn upsert_import_edge(&self, edge: &oxide_core::ImportEdge) -> Result<()>;
+    async fn upsert_import_edges_batch(&self, edges: &[oxide_core::ImportEdge]) -> Result<()>;
 
     // Typed Semantic Memory (Memanto parity)
     async fn upsert_memory(&self, memory: &MemoryRecord, embedding: Option<Vec<f32>>)

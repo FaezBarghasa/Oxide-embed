@@ -38,15 +38,19 @@ pub fn select_device(preference: &str) -> Device {
                         dev
                     }
                     Err(err) => {
-                        panic!("CUDA acceleration requested but GPU initialization failed: {err}");
+                        warn!(
+                            "CUDA acceleration requested but GPU initialization failed ({err}). Falling back to CPU."
+                        );
+                        Device::Cpu
                     }
                 }
             }
             #[cfg(not(feature = "cuda"))]
             {
-                panic!(
-                    "CUDA acceleration requested but oxide-embed was compiled without '--features cuda'"
+                warn!(
+                    "CUDA acceleration requested but oxide-embed was compiled without '--features cuda'. Falling back to CPU."
                 );
+                Device::Cpu
             }
         }
         s if s.starts_with("cuda:") => {

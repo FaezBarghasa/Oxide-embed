@@ -56,6 +56,7 @@ fn test_vector_clustering() {
 async fn test_onnx_gemma_embedder() {
     if let Ok(embedder) = oxide_ml::OnnxGemmaEmbedder::load_default() {
         assert_eq!(embedder.dimension(), 768);
+        assert_eq!(embedder.model_name(), "embeddinggemma-2");
 
         let text1 = "fn parse_ast_tree(node: &Node) -> Result<Ast>";
         let text2 = "fn parse_ast_tree(node: &Node) -> Result<Ast>";
@@ -76,6 +77,14 @@ async fn test_onnx_gemma_embedder() {
 
         let sim_diff = cosine_similarity(&emb1, &emb3);
         assert!(sim_diff < 0.99);
+
+        let batch = embedder
+            .embed_batch(&[text1.to_string(), text3.to_string()])
+            .await
+            .expect("gemma batch embed");
+        assert_eq!(batch.len(), 2);
+        assert_eq!(batch[0].len(), 768);
+        assert!(cosine_similarity(&emb1, &batch[0]) > 0.999);
     }
 }
 
