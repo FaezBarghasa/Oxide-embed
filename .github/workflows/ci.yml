@@ -82,6 +82,7 @@ jobs:
         uses: Swatinem/rust-cache@v2
 
       - name: Run workspace tests
+        shell: bash
         run: |
           mkdir -p target/debug/examples target/debug/deps
           cargo test --workspace --features "tui" --verbose
@@ -97,5 +98,5 @@ jobs:
         uses: taiki-e/install-action@cargo-audit
 
       - name: Run security vulnerability audit
-        # Ignore upstream heapless 0.7/0.8 advisories pulled transitively by surrealdb -> rstar -> geo
-        run: cargo audit --ignore RUSTSEC-2026-0574 --ignore RUSTSEC-2026-0575 --ignore RUSTSEC-2026-0576 --ignore RUSTSEC-2026-0577 --ignore RUSTSEC-2026-0578 --ignore RUSTSEC-2026-0579 --ignore RUSTSEC-2026-0580 --ignore RUSTSEC-2026-0581 --ignore RUSTSEC-2026-0582
+        # Ignore upstream heapless/paste/pin-utils advisories with no upstream fix in surrealdb/candle transitive deps
+        run: cargo audit --ignore RUSTSEC-2024-0436 --ignore RUSTSEC-2026-0441 --ignore RUSTSEC-2026-0574 --ignore RUSTSEC-2026-0575 --ignore RUSTSEC-2026-0576 --ignore RUSTSEC-2026-0577 --ignore RUSTSEC-2026-0578 --ignore RUSTSEC-2026-0579 --ignore RUSTSEC-2026-0580 --ignore RUSTSEC-2026-0581 --ignore RUSTSEC-2026-0582
