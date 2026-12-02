@@ -1,13 +1,24 @@
 use oxide_core::error::{OxideError, Result};
+#[cfg(unix)]
 use oxide_core::id::ProjectId;
+#[cfg(unix)]
 use oxide_db::traversal::GraphTraversalService;
+#[cfg(unix)]
 use oxide_db::{ProjectStore, SurrealProjectStore};
+#[cfg(unix)]
 use oxide_ml::Embedder;
+#[cfg(unix)]
 use oxide_ml::UnifiedEmbedder;
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
-use std::path::{Path, PathBuf};
+use serde_json::Value;
+#[cfg(unix)]
+use serde_json::json;
+#[cfg(unix)]
+use std::path::Path;
+use std::path::PathBuf;
+#[cfg(unix)]
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+#[cfg(unix)]
 use tokio::net::{UnixListener, UnixStream};
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -28,7 +39,9 @@ pub struct UdsResponse {
 }
 
 pub struct UdsServer {
+    #[cfg_attr(not(unix), allow(dead_code))]
     workspace_dir: PathBuf,
+    #[cfg_attr(not(unix), allow(dead_code))]
     socket_path: PathBuf,
 }
 
@@ -42,6 +55,14 @@ impl UdsServer {
         }
     }
 
+    #[cfg(not(unix))]
+    pub async fn run(&self) -> Result<()> {
+        Err(OxideError::Other(
+            "Unix Domain Socket server is only supported on Unix platforms".into(),
+        ))
+    }
+
+    #[cfg(unix)]
     pub async fn run(&self) -> Result<()> {
         let oxide_dir = self.workspace_dir.join(".oxide");
         if !oxide_dir.exists() {
@@ -93,6 +114,7 @@ impl UdsServer {
         }
     }
 
+    #[cfg(unix)]
     async fn handle_client(
         stream: UnixStream,
         workspace_dir: PathBuf,
