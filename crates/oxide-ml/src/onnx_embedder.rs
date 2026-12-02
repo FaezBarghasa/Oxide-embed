@@ -12,9 +12,14 @@ pub struct OnnxGemmaEmbedder {
     session: Mutex<Session>,
     tokenizer: Tokenizer,
     dimension: usize,
+    model_name: String,
 }
 
 impl OnnxGemmaEmbedder {
+    pub fn model_name(&self) -> &str {
+        &self.model_name
+    }
+
     pub fn load<P: AsRef<Path>>(model_path: P, tokenizer_path: P) -> Result<Self> {
         Self::load_with_device(model_path, tokenizer_path, "auto")
     }
@@ -23,6 +28,15 @@ impl OnnxGemmaEmbedder {
         model_path: P,
         tokenizer_path: P,
         device_pref: &str,
+    ) -> Result<Self> {
+        Self::load_with_device_and_name(model_path, tokenizer_path, device_pref, "embeddinggemma-2")
+    }
+
+    pub fn load_with_device_and_name<P: AsRef<Path>>(
+        model_path: P,
+        tokenizer_path: P,
+        device_pref: &str,
+        model_name: &str,
     ) -> Result<Self> {
         let tokenizer = Tokenizer::from_file(tokenizer_path.as_ref())
             .map_err(|e| OxideError::Ml(format!("Failed to load Gemma tokenizer: {e}")))?;
@@ -76,6 +90,7 @@ impl OnnxGemmaEmbedder {
             session: Mutex::new(session),
             tokenizer,
             dimension: 768,
+            model_name: model_name.to_string(),
         })
     }
 
@@ -84,17 +99,38 @@ impl OnnxGemmaEmbedder {
     }
 
     pub fn load_default_with_device(device_pref: &str) -> Result<Self> {
-        let base_dir =
-            crate::model::ModelManager::default_models_dir()?.join("embeddinggemma-300m");
-        let model_path = base_dir.join("model_q4.onnx");
-        let tokenizer_path = base_dir.join("tokenizer.json");
+        let models_dir = crate::model::ModelManager::default_models_dir()?;
+
+        // Prefer EmbeddingGemma-2 (261 MB ONNX Q8) first, then fall back to EmbeddingGemma-300M (ONNX Q4)
+        let gemma2_dir = models_dir.join("embeddinggemma-2");
+        for fname in ["model_q8.onnx", "model_q4.onnx", "model.onnx"] {
+            let model_path = gemma2_dir.join(fname);
+            let tokenizer_path = gemma2_dir.join("tokenizer.json");
+            if model_path.exists() && tokenizer_path.exists() {
+                return Self::load_with_device_and_name(
+                    model_path,
+                    tokenizer_path,
+                    device_pref,
+                    "embeddinggemma-2",
+                );
+            }
+        }
+
+        let gemma300_dir = models_dir.join("embeddinggemma-300m");
+        let model_path = gemma300_dir.join("model_q4.onnx");
+        let tokenizer_path = gemma300_dir.join("tokenizer.json");
 
         if model_path.exists() && tokenizer_path.exists() {
-            Self::load_with_device(model_path, tokenizer_path, device_pref)
+            Self::load_with_device_and_name(
+                model_path,
+                tokenizer_path,
+                device_pref,
+                "embeddinggemma-300m",
+            )
         } else {
             Err(OxideError::Ml(format!(
-                "EmbeddingGemma-300M ONNX model not found in {}",
-                base_dir.display()
+                "EmbeddingGemma-2 / EmbeddingGemma-300M ONNX model not found in {}",
+                models_dir.display()
             )))
         }
     }

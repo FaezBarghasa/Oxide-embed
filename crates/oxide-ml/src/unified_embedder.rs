@@ -36,10 +36,11 @@ impl UnifiedEmbedder {
         match OnnxGemmaEmbedder::load_default_with_device(device_pref) {
             Ok(embedder) => {
                 let dimension = embedder.dimension();
-                tracing::info!("Loaded fallback EmbeddingGemma-300M ({dimension}-dim)");
+                let model_name = embedder.model_name().to_string();
+                tracing::info!("Loaded fallback {model_name} ({dimension}-dim)");
                 UnifiedBackend {
                     embedder: Arc::new(embedder),
-                    model_name: "embeddinggemma-300m".to_string(),
+                    model_name,
                     dimension,
                 }
             }
